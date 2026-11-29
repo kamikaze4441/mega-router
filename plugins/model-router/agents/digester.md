@@ -5,6 +5,7 @@ tools: Read, Grep, Glob
 disallowedTools: Edit, Write, Bash, NotebookEdit
 model: sonnet
 effort: high
+autoCompactWindow: 200000
 color: cyan
 ---
 

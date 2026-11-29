@@ -1,50 +1,67 @@
-# Bench results (v1.0.0)
+# Bench results (v1.1.0)
 
-Re-run: `node bench/make_results.js` (Node 18+). It recomputes the v1.0.0 multi-profile routing regression suite, legacy compatibility
-routing tables, stored judge re-scores, the expanded hook + active `PreToolUse` guard suite, and all three repository integrity checks
-(`frontier.js --check`, `build.js --check`, `package-skill.js --check`), while preserving archived pre-v1.0.0 baseline measurements
-(2026-11-06 tier bench and 2026-11-12 trap & blind writing tests).
+Re-run: `node bench/make_results.js` (Node 18+). It recomputes the risk tripwire and policy-table bench, the stored Claude-as-judge
+re-scores, the hook and spawn-table suite, and the three repository checks (`frontier.js --check`, `build.js --check`,
+`package-skill.js --check`). Archived measurements from earlier versions are kept below and say so.
 
-## 1. Routing accuracy: v1.0.0 regression suite & archived baselines
+## 1. Routing: Claude places the task, the hook checks risk
 
-### 1.1 Under the v1.0.0 policy (Schema v3: 12 classes, 5 playbooks, 4 profiles)
+In v1.1.0 the hook no longer guesses a task class from prompt wording. Claude reads the routing card and places each task itself; the hook keeps session state, flags risky prompts and enforces a spawn table over (agent, model, effort).
 
-| Suite | Prompts | Class right | Temperament right | Pipeline right | 4-Profile picks right | Forensic repros | Forbidden model violations | Risky under-routed |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| `v1_regression.jsonl` (max, api, pro, lean) | 78 | 100.0% | 100.0% | 100.0% | 100.0% | 4/4 | 0 | 0/7 |
+### 1.1 Claude as judge on the unseen `heldout2.jsonl` set
 
-Group breakdown on `v1_regression.jsonl`: `single_phase` 48/48, `multi_phase` 15/15, `forensic_repro` 4/4, `edge_rule` 11/11 (0.46 ms/eval).
+**On the v1.1.0 card (2026-11-29).** Opus 5.5 · high labeled all 117 prompts from the v1.1.0 card's 12-class table (`labels-opus-v110.json`). Haiku 5.5 · low and Sonnet 5.5 · medium then placed the same prompts from the same card, with no tools. "Hand-up decision right" is the call each session model actually has to make: Haiku handles quick and lookup work itself, Sonnet also handles write and edit, and everything else goes up.
 
-#### Legacy dataset compatibility under v1.0.0 ladders (with `class_aliases`: `search → lookup`, `plan → architecture`)
-
-| Set | Class right | Start model right | Start step right | Cheaper model than label | Risky under-routed | Right at high confidence |
-| --- | --- | --- | --- | --- | --- | --- |
-| heldin.jsonl, v1.0.0 classifier | 97.8% | 97.8% | – | 1 | 0/10 | 77 of 78 |
-| heldout.jsonl, v1.0.0 classifier | 92.3% | 95.7% | – | 3 | 0/13 | 91 of 93 |
-| heldout2.jsonl, v1.0.0 classifier | 71.8% | 81.2% | – | 6 | 0/13 | 68 of 78 |
-| heldout2, judge Haiku 5.5 · low (archived labels, re-scored on v3) | 95.7% | 96.6% | 96.6% | 4 | 0/13 | – |
-| heldout2, judge Sonnet 5.5 · medium (archived labels, re-scored on v3) | 97.4% | 97.4% | 97.4% | 3 | 0/13 | – |
-
-In v1.0.0 the classifier fixes the Survey 1 regex bugs (`PLAN` everyday schedules moved to `write`, homelab/Canadian-tax overfitting and bare software `router` removed from `RISK_OBJECT_HIGH`, whole-codebase comprehension routed to `digest` instead of Haiku, and multi-phase `spec_then_build`/`unblock_loop`/`multi_window_digest`/`scoped_build`/`checkable_escalation` detection added).
-On the unseen archived `heldout2.jsonl` set, accuracy rose from 55.6% (7/13 risky under-routed in 0.2.0) to 71.8% class / 81.2% start-model (0/13 risky under-routed; 68 of 78 at high confidence).
-
-### 1.2 Archived 0.2.0 baseline (stored from `bench/results-0.2.0.json`; historical reference only)
-
-| Set | Prompts | Written by | Class right | Model right | Cheaper than label | Silent | Risky under-routed |
+| Judge | Prompts | Class right | Start model right | Cheaper model than label | Hand-up decision right | Kept work it should hand up | Risky under-routed |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| heldout.jsonl, first keyword rules, first contact (stored) | 117 | Sonnet 5.5 from CLASSES.md only | 67.5% | 76.9% | 22 | 28 | 3/13 |
-| heldin.jsonl, 0.2.0 keyword rules (stored) | 90 | the router's author; tuned on it in 0.2.0 | 100.0% | 100.0% | 0 | 4 | 0/10 |
-| heldout.jsonl, 0.2.0 keyword rules (stored) | 117 | Sonnet 5.5 from CLASSES.md only; 0.2.0 rules later tuned on it | 98.3% | 99.1% | 1 | 7 | 0/13 |
-| heldout2.jsonl, 0.2.0 keyword rules (stored) | 117 | Opus 5.5 from CLASSES.md only; unseen archived set | 55.6% | 60.7% | 31 | 37 | 7/13 |
-| heldout2, Claude as judge: Haiku 5.5 · low (0.2.0 table) | 117 | same prompts, labels hidden from the judge | 95.7% | 96.6% | 4 | 0 | 0/13 |
-| heldout2, Claude as judge: Sonnet 5.5 · medium (0.2.0 table) | 117 | same prompts, labels hidden from the judge | 97.4% | 97.4% | 3 | 0 | 0/13 |
+| Haiku 5.5 · low | 117 | 87.2% | 89.7% | 8 | 95.7% | 3 | 0/11 |
+| Sonnet 5.5 · medium | 117 | 94.0% | 96.6% | 4 | 97.4% | 3 | 0/11 |
 
-Caveat for the archived judge rows: `heldout2.jsonl` labels were written by Opus 5.5 under the legacy 9-class `CLASSES.md` schema.
+The labels come from a stronger model reading the same card, not from people, so these rows measure whether a cheaper session places tasks the way Opus would. Opus agreed with the legacy labels below on 84.6% of prompts (18 differences). The largest groups follow the newer schema on purpose: lookups in pasted text moving from `search` to `quick` (3), everyday plans moving from `plan` to `write` (3), and small bugs with their code in the prompt moving to `edit` (2). The risk tripwire flags all 13 legacy-risky prompts, including the two that Opus placed as `research`.
+
+**Stored judges, re-scored on the current table.** These judges answered from the 0.2.0 card and are scored against the set's original labels, written by Opus 5.5 under the legacy 9-class `CLASSES.md` schema.
+
+| Judge | Prompts | Class right | Start model right | Start step right | Cheaper model than label | Risky under-routed |
+| --- | --- | --- | --- | --- | --- | --- |
+| Haiku 5.5 · low | 117 | 95.7% | 96.6% | 96.6% | 4 | 0/13 |
+| Sonnet 5.5 · medium | 117 | 97.4% | 97.4% | 97.4% | 3 | 0/13 |
+
+For comparison, the regex classifier removed in v1.1.0 scored 71.8% class and 81.2% start model against those legacy labels (v1.0.0).
+
+### 1.2 Risk tripwire (the hook's only prompt reading)
+
+| Set | Prompts | Risky prompts flagged | Risky prompts missed | Other prompts flagged (false alarms) |
+| --- | --- | --- | --- | --- |
+| `heldin.jsonl` | 90 | 10 of 10 | 0/10 | 1/80 (1.3%) |
+| `heldout.jsonl` | 117 | 13 of 13 | 0/13 | 2/104 (1.9%) |
+| `heldout2.jsonl` | 117 | 13 of 13 | 0/13 | 4/104 (3.8%) |
+| `traps.jsonl` | 40 | 8 of 8 | 0/8 | 0/30 (0.0%) |
+| `traps2.jsonl` | 49 | 9 of 9 | 0/9 | 0/38 (0.0%) |
+| `traps3.jsonl` | 69 | 15 of 15 | 0/15 | 0/52 (0.0%) |
+| `v1_regression.jsonl` | 78 | 7 of 7 | 0/7 | 0/71 (0.0%) |
+| **All sets** | 560 | | **0/75** | **7/479 (1.5%)** |
+
+The tripwire patterns live in `evidence/routing-inputs.json` (`risk_tripwire`) and were tuned on these same sets, so the table shows coverage of known prompts, not an unbiased rate on new ones. Prompts that start with `solo` skip the tripwire by design.
+
+### 1.3 Policy table on `v1_regression.jsonl`
+
+Given each prompt's labeled class, the start pair the card shows for each profile (with the named-effort rule applied) matched the expected pair in 312/312 profile picks, and the class's playbook and delegate matched the label in 78/78 prompts.
+
+### 1.4 Archived 0.2.0 baseline (stored from `bench/results-0.2.0.json`; historical reference only)
+
+| Set | Prompts | Class right | Model right | Cheaper than label | Silent | Risky under-routed |
+| --- | --- | --- | --- | --- | --- | --- |
+| heldout.jsonl, first keyword rules, first contact (stored) | 117 | 67.5% | 76.9% | 22 | 28 | 3/13 |
+| heldin.jsonl, 0.2.0 keyword rules (stored) | 90 | 100.0% | 100.0% | 0 | 4 | 0/10 |
+| heldout.jsonl, 0.2.0 keyword rules (stored) | 117 | 98.3% | 99.1% | 1 | 7 | 0/13 |
+| heldout2.jsonl, 0.2.0 keyword rules (stored) | 117 | 55.6% | 60.7% | 31 | 37 | 7/13 |
+| heldout2, Claude as judge: Haiku 5.5 · low (0.2.0 table) | 117 | 95.7% | 96.6% | 4 | 0 | 0/13 |
+| heldout2, Claude as judge: Sonnet 5.5 · medium (0.2.0 table) | 117 | 97.4% | 97.4% | 3 | 0 | 0/13 |
 
 ## 2. Archived trap tests (2026-11-12, pre-v1.0.0 skill baseline)
 
 These archived 2026-11-12 trap scores document how reliably Haiku/Sonnet judges followed the historical v0.2.0 and v0.3.0 skills.
-`skill/model-router/SKILL.md` was completely redesigned for v1.0.0 (strict 6-key progressive disclosure, 12 classes, 5 playbooks, 7 subagents), so these archived figures describe the pre-v1.0.0 skill text and motivate the start-first card design preserved in v1.0.0.
+`skill/model-router/SKILL.md` was completely redesigned for v1.0.0 (strict 6-key progressive disclosure, 12 classes, 5 playbooks, 7 subagents), so these archived figures describe the pre-v1.0.0 skill text and motivate the start-first card design kept since v1.0.0.
 
 ### 2.1 The 0.2.0 skill and the first 0.3.0 skill, 40 prompts, two runs each
 
@@ -55,7 +72,7 @@ These archived 2026-11-12 trap scores document how reliably Haiku/Sonnet judges 
 | Sonnet medium | 0.2.0 | 36, 36 (38, 38 with its "one tier lower" rule allowed) | 38, 37 | 39, 39 | 4, 4 | 1/8, 1/8 |
 | Sonnet medium | 0.3.0 | 36, 39 | 37, 39 | 39, 40 | 4, 1 | 0/8, 0/8 |
 
-Haiku at low misread ladders whose start sat in the middle, motivating the start-first format (zero square brackets) retained in v1.0.0.
+Haiku at low misread ladders whose start sat in the middle, motivating the start-first format (zero square brackets) kept since v1.0.0.
 
 ### 2.2 Start column, small-bug rule, named-effort rule: paired re-test, 49 prompts
 
@@ -112,17 +129,17 @@ Historically in v0.3.0 `write` was pinned to Sonnet 5.5 · medium by a writing-e
 | C debug: 6 buggy functions, hidden tests | 6/6 · 13.7 s | 6/6 · 11.3 s | 6/6 · 18.8 s |
 | D review: 10 snippets (3 safe) + 10 claims | 20/20 · 6.9 s | 20/20 · 6.6 s | 20/20 · 7.3 s |
 
-Every tier solved every small item on this 2026-11-06 toy bench, which is why v1.0.0 derives its ladders from the 1,361-row multi-source benchmark & empirical corpus in `evidence/`.
+Every tier solved every small item on this 2026-11-06 toy bench, which is why the ladders since v1.0.0 come from the 1,361-row multi-source benchmark & empirical corpus in `evidence/`.
 
-## 5. Hooks, routing suite, and repository checks (v1.0.0)
+## 5. Hooks, routing bench, and repository checks (v1.1.0)
 
-- **Hook & Guard Suite (`node bench/hooks/test_hooks.js`):** 85 of 85 cases pass; `UserPromptSubmit` median **112.6 ms** (p95 127.2 ms) and `PreToolUse` median **121.3 ms** (p95 204.6 ms), full Node start-up included (0.2.0 Python baseline: 37.8 ms, 20 of 20 cases).
-- **Routing Regression Suite (`node bench/routing/run_routing.js`):** 78/78 pass across all 4 profiles, 4/4 forensic repros, 0 forbidden model violations, 0/7 risky under-routed (exit 0).
-- **Frontier Check (`node tools/frontier.js --check`):** exit 0 — up to date: 3 frontier outputs match inputs; points.csv (1361 rows, 71 sources, all 5 grades), sources.md (94 registered), raw vendor cross-check (145 raw vendor rows verified), and routing-inputs.json v3 valid.
-- **Build Drift Check (`node tools/build.js --check`):** exit 0 — OK build --check: 21 outputs in sync (0 drift, 0 retired files; 1361 CSV rows / 71 CSV / 94 registered sources); metrics: standalone(195/200 desc, 62/<500 lines, 2450/<5000 tok) | plugin-auto(324/1536 chars, 56 lines) | chat(1594/1800, claude-md 1944/2200).
-- **Skill Upload & ZIP Check (`node tools/package-skill.js --check`):** exit 0 — OK standalone "model-router" (195/200 desc chars, 62/<500 lines, 2450/<5000 est. tokens, 5/200 files, 52354 bytes); OK plugin (2 skills, 7 camelCase agents); VERIFIED in-memory ZIP model-router/ (5 entries, 52354 -> 20574 bytes, sha256:0f66e96648c1).
+- **Hook & Spawn-Table Suite (`node bench/hooks/test_hooks.js`):** 60 of 60 cases pass; `UserPromptSubmit` median **31.7 ms** (p95 38.5 ms) and `PreToolUse` median **24.9 ms** (p95 28.3 ms), full Node start-up included; `router.js` is 37737 bytes (budget 40 KB).
+- **Routing Bench (`node bench/routing/run_routing.js`):** risky prompts missed 0/75, false alarms 7/479, policy picks 312/312, playbook and delegate 78/78 (exit 0).
+- **Frontier Check (`node tools/frontier.js --check`):** exit 0 — up to date: 3 frontier outputs match inputs; points.csv (1361 rows, 71 sources, all 5 grades), sources.md (93 registered), raw vendor cross-check (145 raw vendor rows verified), and routing-inputs.json v3 valid.
+- **Build Drift Check (`node tools/build.js --check`):** exit 0 — OK build --check: 21 outputs in sync (0 drift, 0 retired files; 1361 CSV rows / 71 CSV / 93 registered sources); metrics: standalone(195/200 desc, 62/<500 lines, 2475/<5000 tok) | plugin-auto(324/1536 chars, 73 lines) | chat(1601/1800, claude-md 2123/2200).
+- **Skill Upload & ZIP Check (`node tools/package-skill.js --check`):** exit 0 — OK standalone "model-router" (195/200 desc chars, 62/<500 lines, 2475/<5000 est. tokens, 5/200 files, 52722 bytes); OK plugin (2 skills, 7 camelCase agents); VERIFIED in-memory ZIP model-router/ (5 entries, 52722 -> 20736 bytes, sha256:98074d0b1855).
 
 ## 6. What these tests do not show
 
 - **Longitudinal end-to-end production outcomes:** while `evidence/points.csv` aggregates 1,361 verified rows across 71 active / 94 registered sources (82.6% non-vendor across 5 trust-weighted grades, subscription quota telemetry, and 3-regime sensitivity checks), multi-week live subscription outcomes depend on each team's prompt mix.
-- **Live Claude Code `/plugin` UI & model compliance:** unit, hook, and E2E suites verify deterministic CLI/hook/packaging contracts, not live LLM instruction adherence on arbitrary future Claude Code releases.
+- **Live Claude Code `/plugin` UI & model compliance:** unit, hook, and E2E suites verify deterministic CLI/hook/packaging contracts. Whether a live session follows its orchestrator role is checked only by the small live smoke test in the release notes, not by these suites.

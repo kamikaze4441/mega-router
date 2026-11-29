@@ -1,6 +1,6 @@
 {
   "name": "megamind-model-router",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Evidence-driven, phase-aware Claude model, effort, and subagent router grounded in multi-source benchmarks, Opus-vs-Fable provability, 5 playbooks, and 7 specialized subagents.",
   "owner": {
     "name": "kamikaze4441"
@@ -9,7 +9,7 @@
     {
       "name": "model-router",
       "source": "./plugins/model-router",
-      "version": "1.0.0",
+      "version": "1.1.0",
       "description": "Evidence-driven, phase-aware Claude model, effort, and subagent router with 12 task classes, 5 multi-phase playbooks, 7 specialized subagents, auto-invocable + /route skills, and active PreToolUse guards."
     }
   ]

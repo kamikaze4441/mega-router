@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 "use strict";
-// megamind-model-router v1.0.0 — Evidence Validator & Deterministic Pareto Frontier Engine
+// mega-router v1.1.0 — Evidence Validator & Deterministic Pareto Frontier Engine
 // NEVER overwrites evidence/points.csv.
 // Reads and cross-validates:
 //   - evidence/sources.md          (3-partition citation ledger + Section 4 unscored ledger)
@@ -110,7 +110,7 @@ function getFrontierTargets(inputs) {
       title: `Claude Max / Ultra Subscription Frontier (\`max\` profile, \`fable_weight = ${maxW.toFixed(1)}\`)`,
       weight: maxW,
       rationale:
-        `Models ~${maxW.toFixed(1)}x Opus 5.5 monthly headroom over Fable 5.2 under Anthropic's 50% weekly Fable cap (Theo ~$14K vs ~$3K/mo; paddo.dev 3.5x-5x; 1xy74hy 4.2x-7x; 1xjiwiq ~$2.3K/wk Opus vs ~$470-$650/wk Fable; Anthropic confirmation that the extra 60% API cache-read cut did not carry to subscription meters).`,
+        `Models ~${maxW.toFixed(1)}x Opus 5.5 monthly headroom over Fable 5.2 under Anthropic's 50% weekly Fable cap (paddo.dev 3.5x-5x; 1xy74hy 4.2x-7x; 1xjiwiq ~$2.3K/wk Opus vs ~$470-$650/wk Fable; Anthropic confirmation that the extra 60% API cache-read cut did not carry to subscription meters).`,
     },
     {
       file: path.join(EVIDENCE_DIR, "frontier-api.md"),
@@ -610,7 +610,7 @@ function validateRoutingInputs(inputs, sourceRegistry) {
   if (!inputs || typeof inputs !== "object") return errors;
 
   check(inputs.schema_version === 3, `schema_version must be 3 (got ${inputs.schema_version})`);
-  check(inputs.version === "1.0.0", `version must be "1.0.0" (got ${inputs.version})`);
+  check(inputs.version === "1.1.0", `version must be "1.1.0" (got ${inputs.version})`);
   check(inputs.default_profile === "max", `default_profile must be "max" (got ${inputs.default_profile})`);
 
   // Trust weights check (exact 5 provenance grades, finite in (0, 1], monotonic hierarchy)
@@ -2264,7 +2264,7 @@ function renderFrontierMarkdown(rows, inputs, meta, byGrade, sourcesUsedCount) {
   lines.push("- **Lower-Is-Better & Non-Capability Telemetry Separated**: Error, hallucination, refusal, IPI ASR, slop, quota-burn, cost-only metrics, and operational telemetry (`Cache Hit (%)`) are validated in `points.csv` for pricing/economics citations and never fed into higher-is-better capability composites or Pareto maximization.");
   lines.push("- **No Suite-Average Cost Leakage**: On `aa-v5`, `aa-claude-code`, and `lmarena-hf`, overall suite/session `cost_usd`/`time_min`/`out_tokens` appear ONLY on the composite/overall index rows (`AA Intelligence Index v5`, `AA Claude Code Agent Index`, `LMArena Agent Arena Overall`), never duplicated onto individual sub-benchmarks or sub-splits.");
   lines.push("- **Provisional Haiku & Pre-Oct-7 Sonnet Costs**: Artificial Analysis Haiku 5.5 costs reflect <=100K pricing (understating >100K workloads); Sep 28 Sonnet 5.5 vendor charts reflect pre-Oct-7 $0.20 cache reads (updated to $0.10 in Oct 7 charts and live CursorBench 4.0).");
-  lines.push("- **Undisclosed Official Subscription Weights**: Anthropic does not publish internal Pro/Max/Ultra quota formulas; `fable_weight = 4.0` (`max`) and `2.0` (sensitivity) are empirically grounded in Theo, `paddo.dev`, `1xy74hy`, `1xjiwiq`, and `what-a-task-costs-on-opus-5-5`.");
+  lines.push("- **Undisclosed Official Subscription Weights**: Anthropic does not publish internal Pro/Max/Ultra quota formulas; `fable_weight = 4.0` (`max`) and `2.0` (sensitivity) are empirically grounded in `paddo.dev`, `1xy74hy`, `1xjiwiq`, and `what-a-task-costs-on-opus-5-5`.");
   lines.push("- **Verified Unscored Leaderboards**: GDM-MRCRv2, LongBench v2, RULER, LiveCodeBench, BigCodeBench, Aider Polyglot, SWE-rebench, BFCL, and BrowseComp were directly inspected and confirmed unscored for Claude 5.5 / Fable 5.2 (see `evidence/sources.md` Section 4).");
   lines.push("");
 

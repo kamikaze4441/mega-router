@@ -33,7 +33,9 @@ const {
   assertNoActiveScoutMention,
   cleanEnv,
   runCli,
-  classifyPrompt,
+  classifyPromptRaw,
+  routeClass,
+  riskCheck,
   getRoutingCard,
   runHook,
   createHookSession,
@@ -529,7 +531,7 @@ registerTest({
   id: "T1-F9-04",
   tier: 1,
   features: ["F9"],
-  title: "chat/instructions.txt & chat/claude-md.txt are synced to v1.0.0 and root README.md references chat/claude-md.txt",
+  title: "chat/instructions.txt & chat/claude-md.txt are synced to v1.1.0 and root README.md references chat/claude-md.txt",
   fn() {
     for (const rel of ["chat/instructions.txt", "chat/claude-md.txt"]) {
       const txt = readRepoText(rel);
@@ -558,7 +560,7 @@ registerTest({
     const policy = readRepoJson("plugins/model-router/scripts/policy.json");
 
     assertEqual(policy.schema_version, 3, "policy.schema_version");
-    assertEqual(policy.version, "1.0.0", "policy.version");
+    assertEqual(policy.version, "1.1.0", "policy.version");
     assertDeepEqual(Object.keys(policy.models || {}).sort(), ["fable", "haiku", "opus", "sonnet"], "policy.models keys");
     assertDeepEqual(Object.keys(policy.profiles || {}).sort(), ["api", "lean", "max", "pro"], "policy.profiles keys");
 
@@ -767,14 +769,18 @@ registerTest({
   id: "T1-F11-01",
   tier: 1,
   features: ["F11"],
-  title: "router.js --classify outputs complete v3 12-field JSON contract aligned with policy.json",
+  title: "v1.1.0: --classify is removed; the card carries the class table and every class row has the full v3 shape",
   fn() {
     const policy = readRepoJson("plugins/model-router/scripts/policy.json");
-    const out = classifyPrompt(
-      "implement a new OAuth2 token refresh flow across the API service",
-      { profile: "max" }
-    );
-    normalizeClassification(out, policy);
+    const gone = classifyPromptRaw("implement a new OAuth2 token refresh flow across the API service", { profile: "max" });
+    assertExitZero(gone.res, "router.js --classify must exit 0 even though it is removed");
+    assertEqual(gone.res.stdout.trim(), "", "router.js --classify must print nothing (the regex classifier is gone)");
+    const card = getRoutingCard({ profile: "max" });
+    for (const cls of policy.class_order.filter((c) => c !== "unsure")) {
+      assertMatch(card, new RegExp(`\\b${cls} \\(`), `card must list class ${cls} with its help text`);
+      normalizeClassification(routeClass(cls, { profile: "max", policy }), policy);
+    }
+    assertMatch(card, /place the task yourself/, "card must tell Claude to place the task itself");
   },
 });
 
@@ -782,13 +788,12 @@ registerTest({
   id: "T1-F11-02",
   tier: 1,
   features: ["F11", "F2"],
-  title: "router.js --classify honors --profile across max, api, pro, and lean (pro strictly caps at Opus)",
+  title: "The architecture row honors --profile across max, api, pro, and lean (pro strictly caps at Opus)",
   fn() {
     const policy = readRepoJson("plugins/model-router/scripts/policy.json");
-    const prompt = "design the system architecture for a multi-tenant event streaming platform";
     const results = {};
     for (const p of ["max", "api", "pro", "lean"]) {
-      const out = classifyPrompt(prompt, { profile: p });
+      const out = routeClass("architecture", { profile: p, policy });
       results[p] = normalizeClassification(out, policy);
     }
 
@@ -846,7 +851,7 @@ registerTest({
       assert(startRes.json && startRes.json.hookSpecificOutput, "SessionStart missing hookSpecificOutput");
       assertEqual(startRes.json.hookSpecificOutput.hookEventName, "SessionStart", "SessionStart hookEventName");
       assertGt((startRes.json.hookSpecificOutput.additionalContext || "").length, 50, "SessionStart card empty");
-      assertMatch(startRes.json.systemMessage || "", /1\.0\.0/, "SessionStart systemMessage must reference 1.0.0");
+      assertMatch(startRes.json.systemMessage || "", /1\.1\.0/, "SessionStart systemMessage must reference 1.1.0");
 
       const promptRes = sess.prompt("Implement unit tests for the JWT parser", {}, { CLAUDE_EFFORT: "high" });
       assertExitZero(promptRes, "UserPromptSubmit failed");
@@ -911,8 +916,8 @@ registerTest({
       );
       assertMatch(
         cliStartRes.json.systemMessage || "",
-        /1\.0\.0/,
-        "--hook SessionStart CLI dispatch banner must reference 1.0.0"
+        /1\.1\.0/,
+        "--hook SessionStart CLI dispatch banner must reference 1.1.0"
       );
 
       // Test BOTH DENY and ALLOW via --hook PreToolUse omitting hook_event_name
@@ -978,8 +983,8 @@ registerTest({
       );
       assertMatch(
         startRes.json.systemMessage || "",
-        /1\.0\.0/,
-        "SessionStart banner must reference 1.0.0"
+        /1\.1\.0/,
+        "SessionStart banner must reference 1.1.0"
       );
 
       // 3 warmups
@@ -1287,18 +1292,18 @@ registerTest({
 });
 
 // ===========================================================================
-// Feature F13 — v1.0.0 Manifests, Hook Unit Suite & Routing Suite (6 tests)
+// Feature F13 — v1.1.0 Manifests, Hook Unit Suite & Routing Suite (6 tests)
 // ===========================================================================
 
 registerTest({
   id: "T1-F13-01",
   tier: 1,
   features: ["F13"],
-  title: "plugins/model-router/.claude-plugin/plugin.json is bumped to 1.0.0 with valid metadata",
+  title: "plugins/model-router/.claude-plugin/plugin.json is bumped to 1.1.0 with valid metadata",
   fn() {
     const pj = readRepoJson("plugins/model-router/.claude-plugin/plugin.json");
     assertEqual(pj.name, "model-router", "plugin.json name");
-    assertEqual(pj.version, "1.0.0", "plugin.json version");
+    assertEqual(pj.version, "1.1.0", "plugin.json version");
     assert(typeof pj.description === "string" && pj.description.trim().length > 0, "plugin.json description");
     assert(typeof pj.license === "string" && pj.license.trim().length > 0, "plugin.json license");
     assert(pj.author && typeof pj.author.name === "string" && pj.author.name.trim().length > 0, "plugin.json author.name");
@@ -1309,7 +1314,7 @@ registerTest({
   id: "T1-F13-02",
   tier: 1,
   features: ["F13"],
-  title: ".claude-plugin/marketplace.json registers model-router plugin and locks version to 1.0.0",
+  title: ".claude-plugin/marketplace.json registers model-router plugin and locks version to 1.1.0",
   fn() {
     const mkt = readRepoJson(".claude-plugin/marketplace.json");
     assert(Array.isArray(mkt.plugins) && mkt.plugins.length > 0, "marketplace.json missing plugins array");
@@ -1320,7 +1325,7 @@ registerTest({
     const versions = getMarketplaceVersions(mkt);
     assertGte(versions.length, 1, "marketplace.json must declare a version field");
     for (const v of versions) {
-      assertEqual(v.value, "1.0.0", `marketplace.json ${v.path} must equal 1.0.0`);
+      assertEqual(v.value, "1.1.0", `marketplace.json ${v.path} must equal 1.1.0`);
     }
   },
 });
@@ -1416,8 +1421,8 @@ registerTest({
               );
               assertMatch(
                 parsed.systemMessage || "",
-                /1\.0\.0/,
-                "hooks.json SessionStart command banner must reference 1.0.0"
+                /1\.1\.0/,
+                "hooks.json SessionStart command banner must reference 1.1.0"
               );
             } else if (ev === "PreToolUse") {
               assertHookAllowed(
@@ -1501,25 +1506,15 @@ registerTest({
   id: "T1-F13-05",
   tier: 1,
   features: ["F13", "F11"],
-  title: "bench/routing/run_routing.js executes heldout2.jsonl cleanly and improves risky_under_routed (< 7)",
+  title: "bench/routing/run_routing.js on heldout2.jsonl: the risk tripwire misses no risky prompt and false alarms stay under 5%",
   fn() {
     const res = runCli("bench/routing/run_routing.js", ["bench/routing/heldout2.jsonl"]);
     assertExitZero(res, "node bench/routing/run_routing.js bench/routing/heldout2.jsonl failed");
-
     const parsed = JSON.parse(res.stdout.trim());
     assertGt(parsed.n, 0, "run_routing.js n must be > 0");
-    assertEqual(typeof parsed.class_accuracy, "number", "class_accuracy must be numeric");
-    assertEqual(typeof parsed.tier_accuracy, "number", "tier_accuracy must be numeric");
-    assertEqual(typeof parsed.risky_under_routed, "string", "risky_under_routed must be string like X/Y");
-
-    const m = parsed.risky_under_routed.match(/^(\d+)\s*\/\s*(\d+)$/);
-    assert(m, `Unexpected risky_under_routed format: ${parsed.risky_under_routed}`);
-    const underCount = Number(m[1]);
-    assertLt(
-      underCount,
-      7,
-      `risky_under_routed numerator (${underCount}) must be strictly improved below v0.3.0's 7/13`
-    );
+    assertGte(parsed.risky, 10, "heldout2 must hold at least 10 risky prompts");
+    assertEqual(parsed.risky_missed, `0/${parsed.risky}`, "risk tripwire must flag every risky prompt in heldout2");
+    assertLt(parsed.false_alarm_rate, 0.05, `false alarm rate ${parsed.false_alarm_rate} must stay under 5%`);
   },
 });
 
@@ -1527,81 +1522,21 @@ registerTest({
   id: "T1-F13-06",
   tier: 1,
   features: ["F13", "F6", "F11"],
-  title: "Upgraded v3 routing regression dataset in bench/routing/ runs via run_routing.js with n>=10 and tier_accuracy>=0.70",
+  title: "run_routing.js default mode: every labeled set passes, 0 risky prompts missed, and v1_regression policy picks are 100%",
   fn() {
-    const routingDir = repoPath("bench/routing");
-    const legacySet = new Set([
-      "heldin.jsonl",
-      "heldout.jsonl",
-      "heldout2.jsonl",
-      "heldout2-prompts-only.jsonl",
-      "traps.jsonl",
-      "traps2.jsonl",
-      "traps3.jsonl",
-    ]);
-
-    const jsonlFiles = fs
-      .readdirSync(routingDir)
-      .filter((f) => f.endsWith(".jsonl"))
-      .sort();
-
-    // Find new v3 dataset(s) OR any dataset explicitly containing v3 classes/pipelines (digest/architecture/implement/spec_then_build)
-    const v3Candidates = [];
-    for (const f of jsonlFiles) {
-      if (/-prompts-only\.jsonl$/i.test(f) || /prompts-only/i.test(f)) continue;
-      const content = fs.readFileSync(path.join(routingDir, f), "utf8");
-      const nonEmptyLines = content
-        .split(/\r?\n/)
-        .map((l) => l.trim())
-        .filter(Boolean);
-      if (nonEmptyLines.length === 0) continue;
-      let isLabeled = true;
-      for (const line of nonEmptyLines) {
-        let obj;
-        try {
-          obj = JSON.parse(line);
-        } catch (_) {
-          isLabeled = false;
-          break;
-        }
-        if (!obj || typeof obj !== "object" || typeof obj.class !== "string" || obj.class.trim().length === 0) {
-          isLabeled = false;
-          break;
-        }
-      }
-      if (!isLabeled) continue;
-
-      const isNewFile = !legacySet.has(f);
-      const hasV3Markers =
-        /"(digest|architecture|implement|lookup|spec_then_build|multi_window_digest|unblock_loop|scoped_build)"/.test(
-          content
-        );
-      if (isNewFile || hasV3Markers) {
-        v3Candidates.push(f);
-      }
+    const res = runCli("bench/routing/run_routing.js", []);
+    assertExitZero(res, "node bench/routing/run_routing.js failed");
+    const lines = res.stdout.trim().split(/\r?\n/).map((l) => JSON.parse(l));
+    const total = lines.find((l) => l.set === "TOTAL");
+    assert(total && total.pass === true, `TOTAL line must pass (got ${JSON.stringify(total)})`);
+    for (const set of ["heldin", "heldout", "heldout2", "traps", "traps2", "traps3", "v1_regression"]) {
+      const r = lines.find((l) => l.set === set);
+      assert(r, `run_routing.js must report set ${set}`);
+      assertEqual(r.risky_missed, `0/${r.risky}`, `${set}: risk tripwire missed a risky prompt`);
     }
-
-    assertGte(
-      v3Candidates.length,
-      1,
-      `No upgraded labeled v3 routing .jsonl dataset found in bench/routing/ (files: ${jsonlFiles.join(", ")})`
-    );
-
-    let verifiedAny = false;
-    for (const f of v3Candidates) {
-      const rel = path.join("bench/routing", f);
-      const res = runCli("bench/routing/run_routing.js", [rel]);
-      assertExitZero(res, `run_routing.js failed on v3 dataset ${rel}`);
-      const summary = JSON.parse(res.stdout.trim());
-      if (typeof summary.n === "number" && summary.n >= 10) {
-        assertGte(
-          summary.tier_accuracy,
-          0.7,
-          `v3 dataset ${rel} tier_accuracy ${summary.tier_accuracy} must be >= 0.70`
-        );
-        verifiedAny = true;
-      }
-    }
-    assert(verifiedAny, `Expected at least one v3 routing dataset with n >= 10 (checked: ${v3Candidates.join(", ")})`);
+    const v1 = lines.find((l) => l.set === "v1_regression");
+    const [ok, n] = v1.policy_picks.split("/").map(Number);
+    assertGte(n, 40, "v1_regression must check at least 40 profile picks");
+    assertEqual(ok, n, `v1_regression policy picks ${v1.policy_picks} must all be right`);
   },
 });

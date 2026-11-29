@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 /* Score a judge's labels (id -> class) against heldout2.jsonl: node score_judge.js judge-<model>.json [--policy policy.json]
+   [--labels <id->class json>]  score against these labels instead of heldout2.jsonl's own (legacy 9-class) labels
+   [--self quick,lookup]        also report how often judge and labels agree on "handle it here" vs "hand it up"
 
 Supports both legacy v1/v2 policies (policy.classes[c].max, policy.unsure, policy.efforts map)
 and Schema v3 policies (policy.classes[c].start.max, policy.classes.unsure, policy.class_aliases, policy.effort_ranks).
@@ -28,8 +30,13 @@ const pair = c => {
 };
 const below = (a, b) => R[a[0]] < R[b[0]] || (a[0] === b[0] && effortRank(a[1]) < effortRank(b[1]));
 
-const rows = fs.readFileSync(path.join(__dirname, "heldout2.jsonl"), "utf8").split("\n").filter(l => l.trim()).map(l => JSON.parse(l));
+const opt = k => { const j = process.argv.indexOf(k); return j > 0 ? process.argv[j + 1] : null; };
+const labels = opt("--labels") ? JSON.parse(fs.readFileSync(opt("--labels"), "utf8")) : null;
+const self = opt("--self") ? new Set(opt("--self").split(",")) : null;
+const rows = fs.readFileSync(path.join(__dirname, "heldout2.jsonl"), "utf8").split("\n").filter(l => l.trim()).map(l => JSON.parse(l))
+  .map(r => (labels && labels[r.id] ? { ...r, class: labels[r.id] } : r));
 const got = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
+let selfAgree = 0, keptWrongly = 0;
 const n = rows.length;
 let cls = 0, model = 0, step = 0, under = 0, underStep = 0, risky = 0, riskyUnder = 0, missing = 0;
 for (const r of rows) {
@@ -38,6 +45,7 @@ for (const r of rows) {
   const w = resolveAlias(r.class);
   const a = pair(g), b = pair(w);
   missing += !(r.id in got);
+  if (self) { const ks = self.has(g), kw = self.has(w); selfAgree += ks === kw; keptWrongly += ks && !kw; }
   cls += g === w;
   model += a[0] === b[0];
   step += a[0] === b[0] && a[1] === b[1];
@@ -58,4 +66,6 @@ console.log(JSON.stringify({
   under_routed_model: under,
   under_routed_step: underStep,
   risky_under_routed: `${riskyUnder}/${risky}`,
+  ...(labels ? { labels: path.basename(opt("--labels")) } : {}),
+  ...(self ? { handup_agreement: r3(selfAgree / n), kept_but_should_hand_up: keptWrongly } : {}),
 }));

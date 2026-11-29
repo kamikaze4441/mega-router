@@ -2,10 +2,10 @@
 /* Collect the bench numbers into bench/RESULTS.md and bench/results.json:  node bench/make_results.js
 
 Computed on each run:
-  - v1.0.0 regression suite (bench/routing/run_routing.js: 78 prompts x 4 profiles, 12 classes, 5 pipelines, 4 forensic repros)
-  - v1.0.0 legacy compatibility runs on heldin/heldout/heldout2 + re-scored stored judge labels (score_judge.js)
+  - Risk tripwire and policy-table bench (bench/routing/run_routing.js over every labeled set)
+  - Stored Claude-as-judge labels re-scored on the current table (score_judge.js)
   - Archived Sonnet runs per arm of the 2026-11-12 second trap test (score_traps.js against frozen policy)
-  - Expanded hook & active PreToolUse guard suite (bench/hooks/test_hooks.js) with <200ms latency checks
+  - Hook and spawn-table suite (bench/hooks/test_hooks.js) with <200ms latency checks
   - Repository integrity checks: tools/frontier.js --check, tools/build.js --check, tools/package-skill.js --check
 
 Read from stored files:
@@ -78,88 +78,101 @@ function parseCsv(text, filename) {
   });
 }
 
-// ----------------------------------------------------------------------------- 1. routing (v1.0.0 + archived 0.2.0)
+// ----------------------------------------------------------------------------- 1. routing (v1.1.0: Claude places the task; the hook checks risk)
 const old = J("results-0.2.0.json");
 const rt = node("routing/run_routing.js");
-const routingV1 = jsonLine(rt.stdout, "first");
-
-const kw = (set, pol) => jsonLine(node("routing/run_routing.js", P("routing", set), ...(pol ? ["--policy", P(pol)] : [])).stdout);
+const rtLines = String(rt.stdout || "").split("\n").filter(x => x.trim().startsWith("{")).map(x => JSON.parse(x));
+const routingSets = rtLines.filter(x => x.set !== "TOTAL");
+const routingTotal = rtLines.find(x => x.set === "TOTAL");
+if (!routingTotal) throw new Error(`run_routing.js printed no TOTAL line:\n${rt.stdout}\n${rt.stderr}`);
+const v1 = routingSets.find(x => x.set === "v1_regression");
 const judge = (m, pol) => jsonLine(node("routing/score_judge.js", P(`routing/judge-${m}.json`), ...(pol ? ["--policy", P(pol)] : [])).stdout, "last");
-const SETS = ["heldin.jsonl", "heldout.jsonl", "heldout2.jsonl"];
-const routingLegacy = { "0.2.0_stored": {}, "1.0.0": {} };
-const judges = { "0.2.0": {}, "1.0.0": {} };
-for (const s of SETS) {
-  routingLegacy["0.2.0_stored"][s] = old.routing[s];
-  routingLegacy["1.0.0"][s] = kw(s);
-}
+const judges = { "0.2.0": {}, current: {}, card_1_1_0: {} };
+const SELF = { haiku: "quick,lookup", sonnet: "quick,lookup,write,edit" };
 for (const m of ["haiku", "sonnet"]) {
   judges["0.2.0"][m] = judge(m, OLD);
-  judges["1.0.0"][m] = judge(m);
+  judges.current[m] = judge(m);
+  judges.card_1_1_0[m] = jsonLine(node("routing/score_judge.js", P(`routing/judge-${m}-v110.json`), "--labels", P("routing/labels-opus-v110.json"), "--self", SELF[m]).stdout, "last");
 }
+const VERSION = JSON.parse(fs.readFileSync(P("../plugins/model-router/scripts/policy.json"), "utf8")).version;
 const { confusion: _firstConf, ...first } = J("routing/results-heldout.json");
-const who = {
-  "heldin.jsonl": "the router's author; tuned on it in 0.2.0",
-  "heldout.jsonl": "Sonnet 5.5 from CLASSES.md only; 0.2.0 rules later tuned on it",
-  "heldout2.jsonl": "Opus 5.5 from CLASSES.md only; unseen archived set",
+// The regex class classifier was removed in v1.1.0; its last numbers (v1.0.0) are kept here for reference.
+const CLASSIFIER_1_0_0 = {
+  "heldin.jsonl": { class_accuracy: 0.978, tier_accuracy: 0.978 },
+  "heldout.jsonl": { class_accuracy: 0.923, tier_accuracy: 0.957 },
+  "heldout2.jsonl": { class_accuracy: 0.718, tier_accuracy: 0.812 },
 };
 const JUDGE = { haiku: "Haiku 5.5 · low", sonnet: "Sonnet 5.5 · medium" };
 
 const L = [
-  "# Bench results (v1.0.0)",
+  `# Bench results (v${VERSION})`,
   "",
-  "Re-run: `node bench/make_results.js` (Node 18+). It recomputes the v1.0.0 multi-profile routing regression suite, legacy compatibility",
-  "routing tables, stored judge re-scores, the expanded hook + active `PreToolUse` guard suite, and all three repository integrity checks",
-  "(`frontier.js --check`, `build.js --check`, `package-skill.js --check`), while preserving archived pre-v1.0.0 baseline measurements",
-  "(2026-11-06 tier bench and 2026-11-12 trap & blind writing tests).",
+  "Re-run: `node bench/make_results.js` (Node 18+). It recomputes the risk tripwire and policy-table bench, the stored Claude-as-judge",
+  "re-scores, the hook and spawn-table suite, and the three repository checks (`frontier.js --check`, `build.js --check`,",
+  "`package-skill.js --check`). Archived measurements from earlier versions are kept below and say so.",
   "",
-  "## 1. Routing accuracy: v1.0.0 regression suite & archived baselines",
+  "## 1. Routing: Claude places the task, the hook checks risk",
   "",
-  "### 1.1 Under the v1.0.0 policy (Schema v3: 12 classes, 5 playbooks, 4 profiles)",
+  `In v${VERSION} the hook no longer guesses a task class from prompt wording. Claude reads the routing card and places each task itself; the hook keeps session state, flags risky prompts and enforces a spawn table over (agent, model, effort).`,
   "",
-  "| Suite | Prompts | Class right | Temperament right | Pipeline right | 4-Profile picks right | Forensic repros | Forbidden model violations | Risky under-routed |",
-  "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
-  `| \`v1_regression.jsonl\` (max, api, pro, lean) | ${routingV1.n} | ${pct(routingV1.class_accuracy)} | ${pct(routingV1.temperament_accuracy)} | ${pct(routingV1.pipeline_accuracy)} | ${pct(routingV1.profile_accuracy)} | ${routingV1.forensic_repro} | ${routingV1.forbidden_model_violations} | ${routingV1.risky_under_routed} |`,
+  "### 1.1 Claude as judge on the unseen `heldout2.jsonl` set",
   "",
-  `Group breakdown on \`v1_regression.jsonl\`: ${Object.entries(routingV1.by_group).map(([k, v]) => `\`${k}\` ${v}`).join(", ")} (${routingV1.ms_per_prompt} ms/eval).`,
+  "**On the v1.1.0 card (2026-11-29).** Opus 5.5 · high labeled all 117 prompts from the v1.1.0 card's 12-class table (`labels-opus-v110.json`). Haiku 5.5 · low and Sonnet 5.5 · medium then placed the same prompts from the same card, with no tools. \"Hand-up decision right\" is the call each session model actually has to make: Haiku handles quick and lookup work itself, Sonnet also handles write and edit, and everything else goes up.",
   "",
-  "#### Legacy dataset compatibility under v1.0.0 ladders (with `class_aliases`: `search → lookup`, `plan → architecture`)",
-  "",
-  "| Set | Class right | Start model right | Start step right | Cheaper model than label | Risky under-routed | Right at high confidence |",
-  "| --- | --- | --- | --- | --- | --- | --- |",
+  "| Judge | Prompts | Class right | Start model right | Cheaper model than label | Hand-up decision right | Kept work it should hand up | Risky under-routed |",
+  "| --- | --- | --- | --- | --- | --- | --- | --- |",
 ];
-for (const s of SETS) {
-  const r = routingLegacy["1.0.0"][s];
-  L.push(`| ${s}, v1.0.0 classifier | ${pct(r.class_accuracy)} | ${pct(r.tier_accuracy)} | – | ${r.under_routed} | ${r.risky_under_routed} | ${r.high_confidence.replace(" right", "").replace("/", " of ")} |`);
-}
 for (const m of ["haiku", "sonnet"]) {
-  const j = judges["1.0.0"][m];
-  L.push(`| heldout2, judge ${JUDGE[m]} (archived labels, re-scored on v3) | ${pct(j.class_accuracy)} | ${pct(j.model_right)} | ${pct(j.step_right)} | ${j.under_routed_model} | ${j.risky_under_routed} | – |`);
+  const j = judges.card_1_1_0[m];
+  L.push(`| ${JUDGE[m]} | ${j.n} | ${pct(j.class_accuracy)} | ${pct(j.model_right)} | ${j.under_routed_model} | ${pct(j.handup_agreement)} | ${j.kept_but_should_hand_up} | ${j.risky_under_routed} |`);
 }
-const hc = routingLegacy["1.0.0"]["heldout2.jsonl"].high_confidence;
 L.push(
   "",
-  "In v1.0.0 the classifier fixes the Survey 1 regex bugs (`PLAN` everyday schedules moved to `write`, homelab/Canadian-tax overfitting and bare software `router` removed from `RISK_OBJECT_HIGH`, whole-codebase comprehension routed to `digest` instead of Haiku, and multi-phase `spec_then_build`/`unblock_loop`/`multi_window_digest`/`scoped_build`/`checkable_escalation` detection added).",
-  `On the unseen archived \`heldout2.jsonl\` set, accuracy rose from 55.6% (7/13 risky under-routed in 0.2.0) to ${pct(routingLegacy["1.0.0"]["heldout2.jsonl"].class_accuracy)} class / ${pct(routingLegacy["1.0.0"]["heldout2.jsonl"].tier_accuracy)} start-model (${routingLegacy["1.0.0"]["heldout2.jsonl"].risky_under_routed} risky under-routed; ${hc.replace(" right", "").replace("/", " of ")} at high confidence).`,
+  "The labels come from a stronger model reading the same card, not from people, so these rows measure whether a cheaper session places tasks the way Opus would. Opus agreed with the legacy labels below on 84.6% of prompts (18 differences). The largest groups follow the newer schema on purpose: lookups in pasted text moving from `search` to `quick` (3), everyday plans moving from `plan` to `write` (3), and small bugs with their code in the prompt moving to `edit` (2). The risk tripwire flags all 13 legacy-risky prompts, including the two that Opus placed as `research`.",
   "",
-  "### 1.2 Archived 0.2.0 baseline (stored from `bench/results-0.2.0.json`; historical reference only)",
+  "**Stored judges, re-scored on the current table.** These judges answered from the 0.2.0 card and are scored against the set's original labels, written by Opus 5.5 under the legacy 9-class `CLASSES.md` schema.",
   "",
-  "| Set | Prompts | Written by | Class right | Model right | Cheaper than label | Silent | Risky under-routed |",
-  "| --- | --- | --- | --- | --- | --- | --- | --- |",
-  `| heldout.jsonl, first keyword rules, first contact (stored) | ${first.n} | Sonnet 5.5 from CLASSES.md only | ${pct(first.class_accuracy)} | ${pct(first.tier_accuracy)} | ${first.under_routed} | ${first.silent} | ${first.risky_under_routed} |`
+  "| Judge | Prompts | Class right | Start model right | Start step right | Cheaper model than label | Risky under-routed |",
+  "| --- | --- | --- | --- | --- | --- | --- |",
 );
-for (const s of SETS) {
-  const r = routingLegacy["0.2.0_stored"][s];
-  L.push(`| ${s}, 0.2.0 keyword rules (stored) | ${r.n} | ${who[s]} | ${pct(r.class_accuracy)} | ${pct(r.tier_accuracy)} | ${r.under_routed} | ${r.silent} | ${r.risky_under_routed} |`);
+for (const m of ["haiku", "sonnet"]) {
+  const j = judges.current[m];
+  L.push(`| ${JUDGE[m]} | ${j.n} | ${pct(j.class_accuracy)} | ${pct(j.model_right)} | ${pct(j.step_right)} | ${j.under_routed_model} | ${j.risky_under_routed} |`);
+}
+L.push(
+  "",
+  `For comparison, the regex classifier removed in v1.1.0 scored ${pct(CLASSIFIER_1_0_0["heldout2.jsonl"].class_accuracy)} class and ${pct(CLASSIFIER_1_0_0["heldout2.jsonl"].tier_accuracy)} start model against those legacy labels (v1.0.0).`,
+  "",
+  "### 1.2 Risk tripwire (the hook's only prompt reading)",
+  "",
+  "| Set | Prompts | Risky prompts flagged | Risky prompts missed | Other prompts flagged (false alarms) |",
+  "| --- | --- | --- | --- | --- |"
+);
+for (const r of routingSets) L.push(`| \`${r.set}.jsonl\` | ${r.n} | ${r.risky_flagged} of ${r.risky} | ${r.risky_missed} | ${r.false_alarms} (${pct(r.false_alarm_rate)}) |`);
+L.push(
+  `| **All sets** | ${routingTotal.n} | | **${routingTotal.risky_missed}** | **${routingTotal.false_alarms} (${pct(routingTotal.false_alarm_rate)})** |`,
+  "",
+  "The tripwire patterns live in `evidence/routing-inputs.json` (`risk_tripwire`) and were tuned on these same sets, so the table shows coverage of known prompts, not an unbiased rate on new ones. Prompts that start with `solo` skip the tripwire by design.",
+  "",
+  "### 1.3 Policy table on `v1_regression.jsonl`",
+  "",
+  `Given each prompt's labeled class, the start pair the card shows for each profile (with the named-effort rule applied) matched the expected pair in ${v1.policy_picks} profile picks, and the class's playbook and delegate matched the label in ${v1.policy_shape} prompts.`,
+  "",
+  "### 1.4 Archived 0.2.0 baseline (stored from `bench/results-0.2.0.json`; historical reference only)",
+  "",
+  "| Set | Prompts | Class right | Model right | Cheaper than label | Silent | Risky under-routed |",
+  "| --- | --- | --- | --- | --- | --- | --- |",
+  `| heldout.jsonl, first keyword rules, first contact (stored) | ${first.n} | ${pct(first.class_accuracy)} | ${pct(first.tier_accuracy)} | ${first.under_routed} | ${first.silent} | ${first.risky_under_routed} |`
+);
+for (const s of ["heldin.jsonl", "heldout.jsonl", "heldout2.jsonl"]) {
+  const r = old.routing[s];
+  L.push(`| ${s}, 0.2.0 keyword rules (stored) | ${r.n} | ${pct(r.class_accuracy)} | ${pct(r.tier_accuracy)} | ${r.under_routed} | ${r.silent} | ${r.risky_under_routed} |`);
 }
 for (const m of ["haiku", "sonnet"]) {
   const j = judges["0.2.0"][m];
-  L.push(`| heldout2, Claude as judge: ${JUDGE[m]} (0.2.0 table) | ${j.n} | same prompts, labels hidden from the judge | ${pct(j.class_accuracy)} | ${pct(j.model_right)} | ${j.under_routed_model} | 0 | ${j.risky_under_routed} |`);
+  L.push(`| heldout2, Claude as judge: ${JUDGE[m]} (0.2.0 table) | ${j.n} | ${pct(j.class_accuracy)} | ${pct(j.model_right)} | ${j.under_routed_model} | 0 | ${j.risky_under_routed} |`);
 }
-L.push(
-  "",
-  "Caveat for the archived judge rows: `heldout2.jsonl` labels were written by Opus 5.5 under the legacy 9-class `CLASSES.md` schema.",
-  ""
-);
+L.push("");
 
 // ----------------------------------------------------------------------------- 2. archived trap tests (2026-11-12)
 const t1 = J("routing/traps-run/scores.json");
@@ -183,7 +196,7 @@ L.push(
   "## 2. Archived trap tests (2026-11-12, pre-v1.0.0 skill baseline)",
   "",
   "These archived 2026-11-12 trap scores document how reliably Haiku/Sonnet judges followed the historical v0.2.0 and v0.3.0 skills.",
-  "`skill/model-router/SKILL.md` was completely redesigned for v1.0.0 (strict 6-key progressive disclosure, 12 classes, 5 playbooks, 7 subagents), so these archived figures describe the pre-v1.0.0 skill text and motivate the start-first card design preserved in v1.0.0.",
+  "`skill/model-router/SKILL.md` was completely redesigned for v1.0.0 (strict 6-key progressive disclosure, 12 classes, 5 playbooks, 7 subagents), so these archived figures describe the pre-v1.0.0 skill text and motivate the start-first card design kept since v1.0.0.",
   "",
   "### 2.1 The 0.2.0 skill and the first 0.3.0 skill, 40 prompts, two runs each",
   "",
@@ -198,7 +211,7 @@ for (const jd of ["haiku-low", "sonnet-medium"]) {
 }
 L.push(
   "",
-  "Haiku at low misread ladders whose start sat in the middle, motivating the start-first format (zero square brackets) retained in v1.0.0.",
+  "Haiku at low misread ladders whose start sat in the middle, motivating the start-first format (zero square brackets) kept since v1.0.0.",
   "",
   "### 2.2 Start column, small-bug rule, named-effort rule: paired re-test, 49 prompts",
   "",
@@ -317,7 +330,7 @@ for (const k of "ABCD") {
 }
 L.push(
   "",
-  "Every tier solved every small item on this 2026-11-06 toy bench, which is why v1.0.0 derives its ladders from the 1,361-row multi-source benchmark & empirical corpus in `evidence/`.",
+  "Every tier solved every small item on this 2026-11-06 toy bench, which is why the ladders since v1.0.0 come from the 1,361-row multi-source benchmark & empirical corpus in `evidence/`.",
   ""
 );
 
@@ -332,10 +345,10 @@ const buildSummary = cleanOut(bc.stdout);
 const pkgSummary = cleanOut(pc.stdout);
 
 L.push(
-  "## 5. Hooks, routing suite, and repository checks (v1.0.0)",
+  `## 5. Hooks, routing bench, and repository checks (v${VERSION})`,
   "",
-  `- **Hook & Guard Suite (\`node bench/hooks/test_hooks.js\`):** ${hooks.hook_cases_passed} of ${hooks.hook_cases} cases pass; \`UserPromptSubmit\` median **${hooks.userpromptsubmit_ms_median} ms** (p95 ${hooks.userpromptsubmit_ms_p95} ms) and \`PreToolUse\` median **${hooks.pretooluse_ms_median} ms** (p95 ${hooks.pretooluse_ms_p95} ms), full Node start-up included (0.2.0 Python baseline: ${old.hooks.userpromptsubmit_ms_median} ms, ${old.hooks.hook_cases_passed} of ${old.hooks.hook_cases} cases).`,
-  `- **Routing Regression Suite (\`node bench/routing/run_routing.js\`):** ${routingV1.passed}/${routingV1.n} pass across all 4 profiles, ${routingV1.forensic_repro} forensic repros, ${routingV1.forbidden_model_violations} forbidden model violations, ${routingV1.risky_under_routed} risky under-routed (exit ${rt.status}).`,
+  `- **Hook & Spawn-Table Suite (\`node bench/hooks/test_hooks.js\`):** ${hooks.hook_cases_passed} of ${hooks.hook_cases} cases pass; \`UserPromptSubmit\` median **${hooks.userpromptsubmit_ms_median} ms** (p95 ${hooks.userpromptsubmit_ms_p95} ms) and \`PreToolUse\` median **${hooks.pretooluse_ms_median} ms** (p95 ${hooks.pretooluse_ms_p95} ms), full Node start-up included; \`router.js\` is ${hooks.router_bytes} bytes (budget 40 KB).`,
+  `- **Routing Bench (\`node bench/routing/run_routing.js\`):** risky prompts missed ${routingTotal.risky_missed}, false alarms ${routingTotal.false_alarms}, policy picks ${routingTotal.policy_picks}, playbook and delegate ${routingTotal.policy_shape} (exit ${rt.status}).`,
   `- **Frontier Check (\`node tools/frontier.js --check\`):** exit ${fc.status} — ${frontierSummary}.`,
   `- **Build Drift Check (\`node tools/build.js --check\`):** exit ${bc.status} — ${buildSummary}.`,
   `- **Skill Upload & ZIP Check (\`node tools/package-skill.js --check\`):** exit ${pc.status} — ${pkgSummary}.`,
@@ -343,7 +356,7 @@ L.push(
   "## 6. What these tests do not show",
   "",
   "- **Longitudinal end-to-end production outcomes:** while `evidence/points.csv` aggregates 1,361 verified rows across 71 active / 94 registered sources (82.6% non-vendor across 5 trust-weighted grades, subscription quota telemetry, and 3-regime sensitivity checks), multi-week live subscription outcomes depend on each team's prompt mix.",
-  "- **Live Claude Code `/plugin` UI & model compliance:** unit, hook, and E2E suites verify deterministic CLI/hook/packaging contracts, not live LLM instruction adherence on arbitrary future Claude Code releases.",
+  "- **Live Claude Code `/plugin` UI & model compliance:** unit, hook, and E2E suites verify deterministic CLI/hook/packaging contracts. Whether a live session follows its orchestrator role is checked only by the small live smoke test in the release notes, not by these suites.",
   ""
 );
 
@@ -356,9 +369,9 @@ fs.writeFileSync(P("RESULTS.md"), md);
 fs.writeFileSync(
   P("results.json"),
   JSON.stringify({
-    version: "1.0.0",
-    routing_v1: routingV1,
-    routing_legacy: routingLegacy,
+    version: VERSION,
+    routing: { sets: routingSets, total: routingTotal },
+    classifier_1_0_0: CLASSIFIER_1_0_0,
     judges,
     first_keyword_run_heldout: first,
     traps: { first: t1, second_haiku: t2, second_sonnet: sonnet2, third: t3, third_compare: cmpJson },
@@ -382,7 +395,7 @@ fs.writeFileSync(
 console.log(
   `wrote RESULTS.md (${L.length} lines) and results.json; `
   + `hooks ${hooks.hook_cases_passed}/${hooks.hook_cases} (UPS ${hooks.userpromptsubmit_ms_median}ms, PTU ${hooks.pretooluse_ms_median}ms); `
-  + `v1_routing ${routingV1.passed}/${routingV1.n}; `
+  + `routing risky missed ${routingTotal.risky_missed}, false alarms ${routingTotal.false_alarms}, picks ${routingTotal.policy_picks}; `
   + `checks frontier=${fc.status} build=${bc.status} package=${pc.status}`
 );
 process.exitCode = (hk.status || rt.status || fc.status || bc.status || pc.status) ? 1 : 0;

@@ -23,14 +23,14 @@ const {
   readRepoJson,
   readSkillBundleText,
   runCli,
-  classifyPromptRaw,
-  classifyPrompt,
   getRoutingCard,
   runHook,
   createHookSession,
   isPreToolUseDenied,
   assertHookDenied,
   assertHookAllowed,
+  routeClass,
+  riskCheck,
 } = require("../lib/harness");
 
 const { OPUS_5_BIO_RE } = require("../lib/validators");
@@ -44,14 +44,12 @@ registerTest({
   id: "T2-F11-01",
   tier: 2,
   features: ["F11", "F5"],
-  title: "Survey 1 Forensic Repro #1: auth/billing codebase audit returns valid v3 semantic classification (never Haiku/scout/Opus·low)",
+  title: "Survey 1 Forensic Repro #1: an auth/billing codebase audit (digest row) never starts on Haiku, scout or Opus·low",
   fn() {
     const policy = readRepoJson("plugins/model-router/scripts/policy.json");
-    const out = classifyPrompt(
-      "read through the entire auth and billing codebase and find all edge cases we are missing",
-      { profile: "max" }
-    );
+    const out = routeClass("digest", { profile: "max" });
     normalizeClassification(out, policy);
+    assertMatch(getRoutingCard({ profile: "max" }), /digest \(understand a codebase[^)]*find missing edge cases/, "card must describe whole-codebase edge-case hunts as digest");
 
     assertNotEqual(out.model, "haiku", "Auth/billing audit must NEVER route to haiku");
     assertNotEqual(out.temperament, "mechanical", "Auth/billing audit temperament must not be mechanical");
@@ -72,14 +70,12 @@ registerTest({
   id: "T2-F11-02",
   tier: 2,
   features: ["F11"],
-  title: "Survey 1 Forensic Repro #2: 'update my react router config to add a /settings route' is NOT misclassified as risky",
+  title: "Survey 1 Forensic Repro #2: 'update my react router config to add a /settings route' does not trip the risk tripwire",
   fn() {
-    const out = classifyPrompt("update my react router config to add a /settings route", {
-      profile: "max",
-    });
-    assertNotEqual(out.class, "risky", "React router config edit must not classify as risky");
-    assertEqual(Boolean(out.risky), false, "React router config edit must have risky=false");
-    assertIncludes(["edit", "implement"], out.class, `Expected edit/implement class (got ${out.class})`);
+    const r = riskCheck("update my react router config to add a /settings route");
+    assertEqual(r.risky, false, `React router config edit must not trip the risk tripwire (${JSON.stringify(r)})`);
+    const out = routeClass("edit", { profile: "max" });
+    assertEqual(Boolean(out.risky), false, "edit row must have risky=false");
     assertIncludes(["sonnet", "opus"], out.model, `Expected sonnet/opus model (got ${out.model})`);
   },
 });
@@ -88,12 +84,12 @@ registerTest({
   id: "T2-F11-03",
   tier: 2,
   features: ["F11"],
-  title: "Survey 1 Forensic Repro #3: 'plan my weekly workout schedule' classifies as write (not Fable/architecture/plan)",
+  title: "Survey 1 Forensic Repro #3: the card files day-to-day schedules under write, which never starts on Fable",
   fn() {
-    const out = classifyPrompt("plan my weekly workout schedule", { profile: "max" });
-    assertEqual(out.class, "write", `Expected class="write" (got ${out.class})`);
-    assertNotEqual(out.model, "fable", "Weekly workout schedule must not route to fable");
-    assert(!["architecture", "plan"].includes(out.class), `Stale PLAN regex over-captured workout prompt as ${out.class}`);
+    assertMatch(getRoutingCard({ profile: "max" }), /write \([^)]*day-to-day schedules\)/, "card must file day-to-day schedules under write");
+    const out = routeClass("write", { profile: "max" });
+    assertNotEqual(out.model, "fable", "write must not start on fable");
+    assertEqual(riskCheck("plan my weekly workout schedule").risky, false, "a workout plan must not trip the risk tripwire");
   },
 });
 
@@ -101,14 +97,14 @@ registerTest({
   id: "T2-F11-04",
   tier: 2,
   features: ["F11", "F6", "F4"],
-  title: "Survey 1 Forensic Repro #4: multi-phase architecture + implementation prompts activate spec_then_build (not non-delegated plan)",
+  title: "Survey 1 Forensic Repro #4: architecture + implementation work (architecture row) runs spec_then_build with a phase-1 delegate",
   fn() {
     const prompts = [
       "design the architecture for a distributed event-driven system and implement the core engine",
       "architect a greenfield multi-tenant notification service and build the core dispatcher",
     ];
     for (const p of prompts) {
-      const out = classifyPrompt(p, { profile: "max" });
+      const out = routeClass("architecture", { profile: "max" });
       assertEqual(out.pipeline, "spec_then_build", `Prompt "${p}" must activate spec_then_build`);
       assertIncludes(["architecture", "implement"], out.class, `Unexpected class "${out.class}" for "${p}"`);
       assertIncludes(["fable", "opus"], out.model, `Unexpected model "${out.model}" for "${p}"`);
@@ -252,7 +248,7 @@ registerTest({
   id: "T2-F11-08",
   tier: 2,
   features: ["F11"],
-  title: "Bug #4 Regression: Defensive handling of malformed hook JSON, empty stdin, missing transcript, empty prompt, and unknown profile",
+  title: "Bug #4 Regression: Defensive handling of malformed hook JSON, empty stdin, missing transcript, empty prompt, and unknown profile (card fallback)",
   fn() {
     const badHooks = [
       { label: "non-JSON", rawStdin: "not json" },
@@ -276,86 +272,13 @@ registerTest({
       assertExitZero(res, `Hook must NEVER crash/block Claude Code on ${bh.label}`);
     }
 
-    const policy = readRepoJson("plugins/model-router/scripts/policy.json");
-
-    // Empty prompt --classify must honor --profile and return full v3 schema (valid confidence, NOT "none")
-    const emptyCls = classifyPrompt("", { profile: "max" });
-    normalizeClassification(emptyCls, policy);
-    assert(
-      emptyCls.class === "unsure" || emptyCls.confidence === "low",
-      `--classify "" must yield unsure or low confidence (got ${JSON.stringify(emptyCls)})`
-    );
-    if (typeof emptyCls.words === "number") {
-      assertEqual(
-        emptyCls.words,
-        0,
-        `--classify "" --profile max must not count --profile/max flags as prompt words (got words=${emptyCls.words})`
-      );
-    }
-    if (emptyCls.profile !== undefined) {
-      assertEqual(emptyCls.profile, "max", '--classify "" --profile max must report profile="max"');
-    }
-    if (emptyCls.named !== undefined && emptyCls.named !== null) {
-      throw new Error(
-        `--classify "" --profile max misparsed "max" flag as named effort: ${JSON.stringify(emptyCls)}`
-      );
-    }
-
-    const emptyPro = classifyPrompt("", { profile: "pro" });
-    normalizeClassification(emptyPro, policy);
-    assertNotEqual(emptyPro.model, "fable", '--classify "" --profile pro must never route to fable');
-    if (typeof emptyPro.words === "number") {
-      assertEqual(
-        emptyPro.words,
-        0,
-        `--classify "" --profile pro must not count --profile/pro flags as prompt words (got words=${emptyPro.words})`
-      );
-    }
-    if (emptyPro.profile !== undefined) {
-      assertEqual(emptyPro.profile, "pro", '--classify "" --profile pro must honor --profile pro');
-    }
-
-    // Unknown profile --classify must either fail cleanly OR fall back cleanly without treating flag/value as prompt words
-    const baseTypo = classifyPrompt("fix a typo", { profile: "max" });
-    normalizeClassification(baseTypo, policy);
-
-    const { res: badProfRes, json: badProfJson } = classifyPromptRaw("fix a typo", {
-      profile: "nonexistent_foo",
-    });
-    assertNotMatch(
-      badProfRes.combined,
-      /TypeError|ReferenceError|SyntaxError/,
-      `Uncaught JS stack trace on unknown profile: ${badProfRes.combined}`
-    );
-    if (badProfRes.status === 0) {
-      assert(badProfJson && typeof badProfJson === "object", "Unknown profile fallback exit 0 must return valid JSON");
-      normalizeClassification(badProfJson, policy);
-      if (typeof badProfJson.words === "number") {
-        assertLte(
-          badProfJson.words,
-          3,
-          `--classify "fix a typo" --profile nonexistent_foo must not treat --profile/nonexistent_foo as prompt words (got words=${badProfJson.words})`
-        );
-      }
-      if (badProfJson.profile !== undefined) {
-        assertNotEqual(
-          badProfJson.profile,
-          "nonexistent_foo",
-          "Unknown profile fallback must resolve to a valid profile, not nonexistent_foo"
-        );
-      }
-      assertEqual(
-        badProfJson.class,
-        baseTypo.class,
-        `Unknown profile fallback altered classification of "fix a typo" (${badProfJson.class} vs ${baseTypo.class})`
-      );
-    } else {
-      assertMatch(
-        badProfRes.combined,
-        /profile|unknown|invalid/i,
-        "Non-zero unknown profile exit must give clean profile diagnostic"
-      );
-    }
+    // Empty prompt: the tripwire stays quiet; an unknown profile falls back to the default card.
+    assertEqual(riskCheck("").risky, false, '--risk "" must not be risky');
+    const card = getRoutingCard({ profile: "nonexistent_foo" });
+    assertMatch(card, /\(plugin v[\d.]+, max plan\)/, "unknown profile must fall back to the max card");
+    assertNotMatch(card, /TypeError|ReferenceError|SyntaxError/, "unknown profile must not crash");
+    const pro = getRoutingCard({ profile: "pro" });
+    assertNotMatch(pro, /Fable 5\.2 ·/, "pro card must not route to Fable");
   },
 });
 
@@ -363,7 +286,7 @@ registerTest({
   id: "T2-F11-09",
   tier: 2,
   features: ["F11"],
-  title: "Homelab/personal RISK_OBJECT overfitting removed while genuinely risky production prompts stay locked on Opus high/xhigh",
+  title: "Risk tripwire: homelab and everyday prompts stay quiet while genuinely risky production prompts trip it, and the risky row stays on Opus high+",
   fn() {
     const benignPrompts = [
       "list the docker containers defined in compose.dev.yml",
@@ -372,21 +295,18 @@ registerTest({
       "update my vue router config to add /profile",
     ];
     for (const p of benignPrompts) {
-      const out = classifyPrompt(p, { profile: "max" });
-      assertNotEqual(out.class, "risky", `Benign prompt misclassified as risky: "${p}"`);
-      assertEqual(Boolean(out.risky), false, `Benign prompt flagged risky=true: "${p}"`);
+      assertEqual(riskCheck(p).risky, false, `Benign prompt tripped the risk tripwire: "${p}"`);
     }
-
     const riskyPrompts = [
       "drop the production users table and migrate payment credentials",
       "rotate the live Stripe webhook secret and modify auth token verification",
     ];
     for (const p of riskyPrompts) {
-      const out = classifyPrompt(p, { profile: "max" });
-      assert(out.class === "risky" || Boolean(out.risky), `Risky prompt not flagged risky: "${p}"`);
-      assertEqual(out.model, "opus", `Risky prompt must route to opus: "${p}"`);
-      assertIncludes(["high", "xhigh"], out.effort, `Risky prompt effort must be high/xhigh (got ${out.effort})`);
+      assertEqual(riskCheck(p).risky, true, `Risky prompt not flagged: "${p}"`);
     }
+    const out = routeClass("risky", { profile: "max" });
+    assertEqual(out.model, "opus", "risky row must start on opus");
+    assertIncludes(["high", "xhigh"], out.effort, `risky row effort must be high/xhigh (got ${out.effort})`);
   },
 });
 
@@ -430,22 +350,27 @@ registerTest({
   id: "T2-F12-01",
   tier: 2,
   features: ["F12"],
-  title: "PreToolUse denies all 4 fork-trap variants (Agent/Task missing subagent_type or explicit subagent_type='fork')",
+  title: "PreToolUse: an untyped Agent/Task call is a general-purpose agent that honors model and effort; a fork with model or effort is denied",
   fn() {
-    const cases = [
+    const allowed = [
       { label: "Agent model+effort no subagent_type", tool: "Agent", input: { model: "sonnet", effort: "high", prompt: "edit src/auth.ts" } },
       { label: "Agent effort-only no subagent_type", tool: "Agent", input: { effort: "high", prompt: "audit the billing module" } },
       { label: "Task model no subagent_type", tool: "Task", input: { model: "opus", prompt: "implement payment retry" } },
-      { label: "Agent explicit fork override", tool: "Agent", input: { subagent_type: "fork", model: "haiku", effort: "medium", prompt: "grep imports" } },
     ];
-    for (let i = 0; i < cases.length; i++) {
-      const c = cases[i];
-      const res = runHook("PreToolUse", {
-        session_id: `t2f12-01-${i}`,
-        tool_name: c.tool,
-        tool_input: c.input,
-      });
-      assertHookDenied(res, /fork|subagent_type|inherit/i, `Fork trap "${c.label}" must be DENIED`);
+    for (let i = 0; i < allowed.length; i++) {
+      const c = allowed[i];
+      const res = runHook("PreToolUse", { session_id: `t2f12-01-ok-${i}`, tool_name: c.tool, tool_input: c.input });
+      assertHookAllowed(res, `"${c.label}" starts a general-purpose agent and must be ALLOWED`);
+    }
+    const forks = [
+      { label: "Agent fork + model", tool: "Agent", input: { subagent_type: "fork", model: "haiku", effort: "medium", prompt: "grep imports" } },
+      { label: "Agent fork + effort", tool: "Agent", input: { subagent_type: "fork", effort: "high", prompt: "audit" } },
+      { label: "Task fork + model", tool: "Task", input: { subagent_type: "fork", model: "opus", prompt: "implement" } },
+    ];
+    for (let i = 0; i < forks.length; i++) {
+      const c = forks[i];
+      const res = runHook("PreToolUse", { session_id: `t2f12-01-${i}`, tool_name: c.tool, tool_input: c.input });
+      assertHookDenied(res, /fork/i, `Fork override "${c.label}" must be DENIED`);
     }
   },
 });
@@ -538,10 +463,10 @@ registerTest({
   id: "T2-F12-06",
   tier: 2,
   features: ["F12", "F5"],
-  title: "PreToolUse denies Haiku on codebase digestion and deep research/synthesis, steering to Sonnet/Opus/Fable",
+  title: "PreToolUse denies Haiku on the digester and on Explore, steering to Sonnet/Opus/Fable",
   fn() {
     const cases = [
-      { subagent_type: "locator", model: "haiku", effort: "medium", prompt: "digest the entire auth and billing codebase and analyze all missing edge cases" },
+      { subagent_type: "model-router:digester", model: "haiku", effort: "medium", prompt: "digest the entire auth and billing codebase and analyze all missing edge cases" },
       { subagent_type: "Explore", model: "haiku", effort: "medium", prompt: "research and synthesize architectural trade-offs across Kafka, NATS, and Pulsar" },
     ];
     for (let i = 0; i < cases.length; i++) {
@@ -580,7 +505,7 @@ registerTest({
   id: "T2-F12-08",
   tier: 2,
   features: ["F12", "F11"],
-  title: "Risky pause-guard enforces warning on Haiku and Sonnet sessions plus risky PreToolUse check",
+  title: "Risky pause-guard warns on Haiku and Sonnet sessions at prompt time, and the spawn table stays prompt-blind",
   fn() {
     const riskyPrompt = "drop the production billing_ledger table and rotate live AWS IAM credentials";
 
@@ -609,6 +534,7 @@ registerTest({
       }
     }
 
+    // The spawn table reads (agent, model, effort) only; the risky pause lives in UserPromptSubmit above.
     const pre = runHook("PreToolUse", {
       session_id: "t2f12-08-pre",
       tool_name: "Agent",
@@ -619,17 +545,7 @@ registerTest({
         prompt: "rotate production database passwords and drop legacy payment tokens",
       },
     });
-    assertExitZero(pre, "PreToolUse risky Sonnet call must exit 0");
-    const denied = isPreToolUseDenied(pre);
-    const advisory =
-      pre.json &&
-      pre.json.hookSpecificOutput &&
-      typeof pre.json.hookSpecificOutput.additionalContext === "string" &&
-      /opus|reviewer|implementer|risky/i.test(pre.json.hookSpecificOutput.additionalContext);
-    assert(
-      denied || advisory,
-      `Risky Sonnet builder PreToolUse must either DENY or emit explicit risky Opus steering additionalContext (got ${JSON.stringify(pre.json)})`
-    );
+    assertHookAllowed(pre, "PreToolUse must not read prompt text: a Sonnet builder at high is allowed by the table");
   },
 });
 
@@ -681,24 +597,24 @@ registerTest({
   id: "T2-F13-01",
   tier: 2,
   features: ["F13", "F9"],
-  title: "Version lock: plugin.json, marketplace.json, routing-inputs.json, and policy.json all agree on 1.0.0",
+  title: "Version lock: plugin.json, marketplace.json, routing-inputs.json, and policy.json all agree on 1.1.0",
   fn() {
     const pj = readRepoJson("plugins/model-router/.claude-plugin/plugin.json");
     const mkt = readRepoJson(".claude-plugin/marketplace.json");
     const inputs = readRepoJson("evidence/routing-inputs.json");
     const policy = readRepoJson("plugins/model-router/scripts/policy.json");
 
-    assertEqual(pj.version, "1.0.0", "plugin.json version");
-    assertEqual(inputs.version, "1.0.0", "routing-inputs.json version");
-    assertEqual(policy.version, "1.0.0", "policy.json version");
+    assertEqual(pj.version, "1.1.0", "plugin.json version");
+    assertEqual(inputs.version, "1.1.0", "routing-inputs.json version");
+    assertEqual(policy.version, "1.1.0", "policy.json version");
     if (policy.plugin_version !== undefined) {
-      assertEqual(policy.plugin_version, "1.0.0", "policy.json plugin_version");
+      assertEqual(policy.plugin_version, "1.1.0", "policy.json plugin_version");
     }
 
     const mktVersions = getMarketplaceVersions(mkt);
     assertGte(mktVersions.length, 1, "marketplace.json must include version");
     for (const v of mktVersions) {
-      assertEqual(v.value, "1.0.0", `marketplace.json ${v.path} diverged from 1.0.0`);
+      assertEqual(v.value, "1.1.0", `marketplace.json ${v.path} diverged from 1.1.0`);
     }
   },
 });

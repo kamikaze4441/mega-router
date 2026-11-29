@@ -1,4 +1,4 @@
-# Multi-Phase Playbooks & 7-Subagent Specifications (v1.0.0)
+# Multi-Phase Playbooks & 7-Subagent Specifications (v1.1.0)
 
 ## 1. Single-Loop-First Principle & Solo Boundary
 
@@ -10,7 +10,7 @@ Keep <=1-context tasks in the main Opus/Fable session with progressive-disclosur
 
 ## 2. Five Multi-Phase Orchestration Playbooks
 
-### `spec_then_build` — Foundational Spec -> Build (Theo Fable-Specs / Opus-Builds)
+### `spec_then_build` — Foundational Spec -> Build (Fable Specs / Opus Builds)
 
 - **Trigger:** Greenfield project, foundational architecture, multi-module redesign, or complex feature with ambiguous design decisions (>=2 modules or >15 min work; keep small 1-module tasks solo to avoid DannyMac180/1xuqnnc overhead tax!)
 - **Handoff Hygiene:** Mandatory self-contained written spec (architecture invariants, file contracts, edge cases, exact verification commands) whenever stepping down from Fable -> Opus/Sonnet, because stepping down drops preserved thinking blocks and invalidates prompt cache.
@@ -25,7 +25,7 @@ Keep <=1-context tasks in the main Opus/Fable session with progressive-disclosur
 
 ### `unblock_loop` — Unblock Opus Loop / Structural Blind-Spot Audit
 
-- **Trigger:** Opus fails twice on the same root cause, spirals on hypothetical nitpicks ('gaslighting itself'), or passes narrow unit tests while systemic performance/architecture problems persist (T3 Code 150x pattern).
+- **Trigger:** Opus fails twice on the same root cause, spirals on hypothetical nitpicks ('gaslighting itself'), or passes narrow unit tests while systemic performance/architecture problems persist.
 - **Handoff Hygiene:** Pass the concise reproducer, failing hypotheses tried so far, and primary files (NOT a raw 500K chat dump) to fresh read-only Fable architect; avoid framing the problem as impossible (Goodhart Labs 3x effort-drop guard).
 - **Max Review Rounds:** 3
 
@@ -83,11 +83,11 @@ Whenever stepping down model tiers (`Fable -> Opus` or `Opus -> Sonnet`), preser
 
 | Agent | Model · Effort | Allowed Efforts | Read-Only | Auto-Compact | Tools | Disallowed | Pro Fallback |
 | --- | --- | --- | --- | ---: | --- | --- | --- |
-| `architect` | **Fable · medium** | medium, high, xhigh | yes | — | Read, Grep, Glob, WebSearch, WebFetch | Edit, Write, NotebookEdit | Opus · high |
-| `implementer` | **Opus · high** | medium, high, xhigh | no | — | Read, Edit, Write, Bash, Grep, Glob | — | — |
-| `reviewer` | **Opus · high** | high, xhigh | yes | — | Read, Grep, Glob, Bash | Edit, Write, NotebookEdit | — |
-| `digester` | **Sonnet · high** | high | yes | — | Read, Grep, Glob | Edit, Write, Bash, NotebookEdit | — |
-| `builder` | **Sonnet · high** | medium, high | no | — | Read, Edit, Write, Bash, Grep, Glob | — | — |
+| `architect` | **Fable · medium** | medium, high, xhigh | yes | 300000 | Read, Grep, Glob, WebSearch, WebFetch | Edit, Write, NotebookEdit | Opus · high |
+| `implementer` | **Opus · high** | medium, high, xhigh | no | 300000 | Read, Edit, Write, Bash, Grep, Glob | — | — |
+| `reviewer` | **Opus · high** | high, xhigh | yes | 300000 | Read, Grep, Glob, Bash | Edit, Write, NotebookEdit | — |
+| `digester` | **Sonnet · high** | high | yes | 200000 | Read, Grep, Glob | Edit, Write, Bash, NotebookEdit | — |
+| `builder` | **Sonnet · high** | medium, high | no | 300000 | Read, Edit, Write, Bash, Grep, Glob | — | — |
 | `locator` | **Haiku · medium** | medium, high | yes | 100000 | Read, Grep, Glob | Edit, Write, Bash, NotebookEdit | — |
 | `runner` | **Haiku · medium** | medium | yes | 100000 | Bash, Read, Grep, Glob | Edit, Write, NotebookEdit | — |
 
