@@ -4684,7 +4684,7 @@ function runSelfTest(allTests) {
       "- Read",
       "- Grep",
       "- Glob",
-      "apos_comment: Theo's framework # note: v1.0",
+      "apos_comment: Opus's framework # note: v1.0",
       'inch_comment: 12" monitor # note: size',
       "next_line_plain:",
       "  Routes Claude tasks across all 4 models.",
@@ -4716,7 +4716,7 @@ function runSelfTest(allTests) {
     assertEqual(y12.data.esc_bs, "ends with path\\");
     assertEqual(y12.data.tab_in_str, "col1\tcol2");
     assertDeepEqual(y12.data.zero_seq, ["Read", "Grep", "Glob"]);
-    assertEqual(y12.data.apos_comment, "Theo's framework");
+    assertEqual(y12.data.apos_comment, "Opus's framework");
     assertEqual(y12.data.inch_comment, '12" monitor');
     assertEqual(y12.data.next_line_plain, "Routes Claude tasks across all 4 models.");
     assertEqual(y12.data.next_line_quoted, "Routes Claude tasks: all 4 models.");

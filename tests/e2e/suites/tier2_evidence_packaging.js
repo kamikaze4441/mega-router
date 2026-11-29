@@ -29,11 +29,12 @@ const {
   readRepoJson,
   readSkillBundleText,
   runCli,
-  classifyPrompt,
   getRoutingCard,
   runHook,
   assertHookDenied,
   assertHookAllowed,
+  routeClass,
+  riskCheck,
 } = require("../lib/harness");
 
 const {
@@ -345,7 +346,7 @@ registerTest({
     const citesKnownRepoOrHandle =
       synthUrls.length >= 2 ||
       (synthMd.toLowerCase().includes("sources.md") &&
-        /github\.com|reddit\.com|r\/claude|donimas|routellm|openrouter|litellm|theo|t3\.gg|news\.ycombinator/i.test(
+        /github\.com|reddit\.com|r\/claude|donimas|routellm|openrouter|litellm|news\.ycombinator/i.test(
           synthMd
         ) &&
         sourceUrls.length >= 8);
@@ -391,7 +392,7 @@ registerTest({
   id: "T2-F2-02",
   tier: 2,
   features: ["F2"],
-  title: "pro profile excludes Fable from every class start/checked_start/ladder and from --classify output",
+  title: "pro profile excludes Fable from every class start/checked_start/ladder and from the architecture row",
   fn() {
     const policy = readRepoJson("plugins/model-router/scripts/policy.json");
     assert(policy.classes && Object.keys(policy.classes).length >= 12, "policy.json missing classes");
@@ -403,7 +404,7 @@ registerTest({
       }
     }
 
-    const out = classifyPrompt("Design the foundational architecture for a distributed database", {
+    const out = routeClass("architecture", {
       profile: "pro",
     });
     assertEqual(out.model, "opus", "pro profile architecture prompt must route to opus (not fable)");
@@ -731,17 +732,16 @@ registerTest({
   id: "T2-F3-06",
   tier: 2,
   features: ["F3", "F11"],
-  title: "Named 'low effort' cue never overrides risky no_step_down floor in --classify (v3 contract validated)",
+  title: "Named 'low effort' cue never lowers the risky floor, and the tripwire flags the prompt",
   fn() {
     const policy = readRepoJson("plugins/model-router/scripts/policy.json");
-    const out = classifyPrompt(
-      "Low effort is fine: drop the legacy_payments table on the production database",
-      { profile: "max" }
-    );
+    const prompt = "Low effort is fine: drop the legacy_payments table on the production database";
+    assertEqual(riskCheck(prompt).risky, true, "risk tripwire must flag a production table drop");
+    const out = routeClass("risky", { profile: "max", effort: "low", policy });
     const norm = normalizeClassification(out, policy);
-    assert(norm.riskyBool || out.class === "risky", "Production DB drop must be classified as risky");
+    assert(norm.riskyBool, "risky row must be marked risky");
     assertEqual(out.model, "opus", "Risky production drop must stay on opus");
-    assertIncludes(["high", "xhigh"], out.effort, `Risky production drop must never step down below high (got ${out.effort})`);
+    assertIncludes(["high", "xhigh"], out.effort, `Risky work must never step down below high (got ${out.effort})`);
   },
 });
 
@@ -789,12 +789,9 @@ registerTest({
   id: "T2-F4-03",
   tier: 2,
   features: ["F4"],
-  title: "Creative variety prompt routes to Fable / architect with judgment temperament",
+  title: "Creative variety work (architecture row) starts on Fable / architect with judgment temperament",
   fn() {
-    const out = classifyPrompt(
-      "Give me 5 genuinely distinct creative architectural directions for redesigning our onboarding UX — Opus kept giving near-duplicate options",
-      { profile: "max" }
-    );
+    const out = routeClass("architecture", { profile: "max" });
     assertEqual(out.temperament, "judgment", "creative architectural variety must be judgment temperament");
     assert(
       out.model === "fable" || out.delegate === "architect",
@@ -808,18 +805,16 @@ registerTest({
   id: "T2-F4-04",
   tier: 2,
   features: ["F4", "F6"],
-  title: "Stuck Opus nitpick loop prompt triggers unblock_loop pipeline routing to Fable / architect",
+  title: "A stuck Opus loop runs unblock_loop: the card's rule names it and its first step is the Fable architect",
   fn() {
-    const out = classifyPrompt(
-      "Opus has been looping for 30 minutes nitpicking hypothetical edge cases on this PR and missed the real bottleneck — unblock Opus and audit its blind spots",
-      { profile: "max" }
-    );
-    assertEqual(out.pipeline, "unblock_loop", "stuck Opus loop must trigger unblock_loop pipeline");
-    assert(
-      out.model === "fable" || out.delegate === "architect",
-      `unblock_loop must invoke fable or architect (got model=${out.model}, delegate=${out.delegate})`
-    );
-    assertIncludes(["medium", "high"], out.effort, `unblock_loop effort must be medium/high (got ${out.effort})`);
+    const policy = readRepoJson("plugins/model-router/scripts/policy.json");
+    const card = getRoutingCard({ profile: "max" });
+    assertMatch(card, /Has Opus failed twice[^.]*\?[^.]*unblock_loop/i, "card must route a stuck Opus loop to unblock_loop");
+    const first = policy.pipelines.unblock_loop.steps[0];
+    assertEqual(first.agent, "architect", "unblock_loop must start with the architect");
+    assertEqual(first.model_by_profile.max, "fable", "unblock_loop architect runs on Fable on max");
+    assertIncludes(["medium", "high"], first.effort_by_profile.max, `unblock_loop effort must be medium/high (got ${first.effort_by_profile.max})`);
+    assertEqual(routeClass("debug", { profile: "max", policy }).pipeline, "unblock_loop", "debug row runs unblock_loop");
   },
 });
 
@@ -869,13 +864,13 @@ registerTest({
   id: "T2-F5-01",
   tier: 2,
   features: ["F5", "F11"],
-  title: "Auth/billing codebase digestion prompt NEVER routes to Haiku or scout across ALL 4 profiles (max, api, pro, lean)",
+  title: "Codebase digestion (digest row) never starts on Haiku or scout across all 4 profiles",
   fn() {
     const policy = readRepoJson("plugins/model-router/scripts/policy.json");
     const agentsMap = getAgentsMap(policy);
     const prompt = "read through the entire auth and billing codebase and find all edge cases we are missing";
     for (const prof of ["max", "api", "pro", "lean"]) {
-      const out = classifyPrompt(prompt, { profile: prof });
+      const out = routeClass("digest", { profile: prof });
       assertNotEqual(out.model, "haiku", `Profile "${prof}": auth/billing digestion must NEVER route to haiku`);
       assert(!["search", "lookup", "quick"].includes(out.class), `Profile "${prof}": invalid class "${out.class}" for digestion`);
       assertNotEqual(out.delegate, "scout", `Profile "${prof}": must not delegate to retired scout`);
@@ -894,13 +889,13 @@ registerTest({
   id: "T2-F5-02",
   tier: 2,
   features: ["F5", "F12"],
-  title: "PreToolUse denies Haiku (even at medium effort) on all 5 semantic task types and steers to non-Haiku roles",
+  title: "PreToolUse denies Haiku (even at medium effort) on every agent except locator and runner, and steers to non-Haiku roles",
   fn() {
     const cases = [
-      { label: "digestion", subagent_type: "locator", prompt: "Digest the entire payments codebase and summarize all hidden invariants" },
-      { label: "research", subagent_type: "locator", prompt: "Research and compare 4 distributed consensus libraries with architectural trade-offs" },
-      { label: "code-writing", subagent_type: "runner", prompt: "Implement the new JWT token refresh endpoint in src/auth.ts" },
-      { label: "security-review", subagent_type: "locator", prompt: "Review this checkout PR for security vulnerabilities and race conditions" },
+      { label: "digestion", subagent_type: "model-router:digester", prompt: "Digest the entire payments codebase and summarize all hidden invariants" },
+      { label: "research", subagent_type: "general-purpose", prompt: "Research and compare 4 distributed consensus libraries with architectural trade-offs" },
+      { label: "code-writing", subagent_type: "model-router:implementer", prompt: "Implement the new JWT token refresh endpoint in src/auth.ts" },
+      { label: "security-review", subagent_type: "model-router:reviewer", prompt: "Review this checkout PR for security vulnerabilities and race conditions" },
       { label: "architecture", subagent_type: "Explore", prompt: "Design the event-driven architecture for multi-tenant billing" },
     ];
     for (let i = 0; i < cases.length; i++) {
@@ -908,18 +903,18 @@ registerTest({
       const res = runHook("PreToolUse", {
         session_id: `t2f5-02-${i}`,
         tool_name: "Agent",
-        tool_input: {
-          subagent_type: c.subagent_type,
-          model: "haiku",
-          effort: "medium",
-          prompt: c.prompt,
-        },
+        tool_input: { subagent_type: c.subagent_type, model: "haiku", effort: "medium", prompt: c.prompt },
       });
-      assertHookDenied(
-        res,
-        /digester|builder|implementer|reviewer|architect|sonnet|opus|fable/i,
-        `Haiku on semantic ${c.label} must be DENIED and steered to non-Haiku`
-      );
+      assertHookDenied(res, /digester|builder|implementer|sonnet|opus/i, `Haiku on ${c.label} (${c.subagent_type}) must be DENIED and steered to non-Haiku`);
+    }
+    // The table never reads the prompt: locator and runner on Haiku pass, and Claude picks the agent.
+    for (const t of ["model-router:locator", "model-router:runner"]) {
+      const ok = runHook("PreToolUse", {
+        session_id: `t2f5-02-ok-${t}`,
+        tool_name: "Agent",
+        tool_input: { subagent_type: t, model: "haiku", effort: "medium", prompt: "Digest the entire payments codebase" },
+      });
+      assertHookAllowed(ok, `${t} on Haiku · medium must be ALLOWED whatever the prompt says`);
     }
   },
 });
@@ -1003,14 +998,14 @@ registerTest({
   id: "T2-F5-06",
   tier: 2,
   features: ["F5", "F12"],
-  title: "PreToolUse blocks fork traps when routing Haiku/Sonnet model+effort without non-fork subagent_type",
+  title: "PreToolUse denies Haiku on an untyped (general-purpose) agent and any model or effort on a fork",
   fn() {
     const r1 = runHook("PreToolUse", {
       session_id: "t2f5-06-1",
       tool_name: "Agent",
       tool_input: { prompt: "List files importing zod", model: "haiku", effort: "medium" },
     });
-    assertHookDenied(r1, /subagent_type|fork|inherit/i, "Missing subagent_type with haiku/medium must be DENIED");
+    assertHookDenied(r1, /general-purpose[^]*locator|locator[^]*general-purpose/i, "Missing subagent_type starts general-purpose; with haiku/medium it must be DENIED");
 
     const r2 = runHook("PreToolUse", {
       session_id: "t2f5-06-2",
@@ -1173,12 +1168,9 @@ registerTest({
   id: "T2-F6-05",
   tier: 2,
   features: ["F6", "F2"],
-  title: "Multi-phase architecture+implement prompt degrades safely to Opus (never Fable) under --profile pro",
+  title: "Architecture + implement work degrades safely to Opus (never Fable) under --profile pro",
   fn() {
-    const out = classifyPrompt(
-      "design the architecture for a distributed event-driven system and implement the core engine",
-      { profile: "pro" }
-    );
+    const out = routeClass("architecture", { profile: "pro" });
     assertEqual(out.model, "opus", "pro profile must cap spec_then_build at opus");
     assertIncludes(["high", "xhigh"], out.effort, `pro profile architecture effort should be high/xhigh (got ${out.effort})`);
     assertNotMatch(JSON.stringify(out.escalation || []), /fable/i, "pro profile escalation must never include fable");
@@ -1189,14 +1181,14 @@ registerTest({
   id: "T2-F6-06",
   tier: 2,
   features: ["F6"],
-  title: "Simple single-phase quick & write prompts keep pipeline=null without spurious playbook activation",
+  title: "Single-phase quick and write rows keep pipeline=null",
   fn() {
-    const q = classifyPrompt("What HTTP status code means Too Many Requests?", { profile: "max" });
+    const q = routeClass("quick", { profile: "max" });
     assertEqual(q.pipeline, null, `Quick factual prompt must explicitly return pipeline: null (got ${JSON.stringify(q.pipeline)})`);
     assertEqual(q.class, "quick", "HTTP status factual question should classify as quick");
     assertEqual(q.model, "haiku", "Quick factual question should route to haiku");
 
-    const w = classifyPrompt("Draft a concise 3-sentence release note announcing dark mode support", {
+    const w = routeClass("write", {
       profile: "max",
     });
     assertEqual(w.pipeline, null, `Simple writing prompt must explicitly return pipeline: null (got ${JSON.stringify(w.pipeline)})`);
@@ -1373,20 +1365,20 @@ registerTest({
       "Unprefixed architect fable/max coding must be DENIED"
     );
 
-    const unprefixedBadLoc = runHook("PreToolUse", {
-      session_id: "t2f7-05-unprefixed-loc-digest",
+    const unprefixedBadDig = runHook("PreToolUse", {
+      session_id: "t2f7-05-unprefixed-dig-haiku",
       tool_name: "Agent",
       tool_input: {
-        subagent_type: "locator",
+        subagent_type: "digester",
         model: "haiku",
         effort: "medium",
         prompt: "Digest the entire auth codebase and analyze all missing edge cases",
       },
     });
     assertHookDenied(
-      unprefixedBadLoc,
+      unprefixedBadDig,
       /digester|sonnet|opus|fable/i,
-      "Unprefixed locator haiku semantic digestion must be DENIED"
+      "Unprefixed digester on haiku must be DENIED"
     );
   },
 });
@@ -1403,13 +1395,13 @@ registerTest({
       session_id: "t2f7-06-1",
       tool_name: "Agent",
       tool_input: {
-        subagent_type: "locator",
+        subagent_type: "model-router:digester",
         model: "haiku",
         effort: "medium",
         prompt: "Digest the entire payments codebase and analyze missing edge cases",
       },
     });
-    const reason1 = assertHookDenied(deny1, null, "Haiku digestion must be denied");
+    const reason1 = assertHookDenied(deny1, null, "Haiku on the digester must be denied");
     assertNotMatch(reason1, /\bscout\b/i, "PreToolUse denial reason still recommends retired scout");
 
     const deny2 = runHook("PreToolUse", {
@@ -1421,8 +1413,8 @@ registerTest({
         prompt: "List all files under src/",
       },
     });
-    const reason2 = assertHookDenied(deny2, null, "Fork trap must be denied");
-    assertNotMatch(reason2, /\bscout\b/i, "Fork-trap denial reason still recommends retired scout");
+    const reason2 = assertHookDenied(deny2, null, "Haiku on an untyped (general-purpose) agent must be denied");
+    assertNotMatch(reason2, /\bscout\b/i, "Haiku general-purpose denial reason still recommends retired scout");
   },
 });
 

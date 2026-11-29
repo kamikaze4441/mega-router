@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 "use strict";
-// megamind-model-router v1.0.0 — Standalone Skill & Plugin Validator + Deterministic ZIP Packager
+// megamind-model-router v1.1.0 — Standalone Skill & Plugin Validator + Deterministic ZIP Packager
 // Zero external dependencies (Node 18+ built-ins ONLY: fs, path, zlib, crypto).
 //
 // Usage:

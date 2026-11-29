@@ -5,6 +5,7 @@ tools: Read, Grep, Glob, Bash
 disallowedTools: Edit, Write, NotebookEdit
 model: opus
 effort: high
+autoCompactWindow: 300000
 color: red
 ---
 

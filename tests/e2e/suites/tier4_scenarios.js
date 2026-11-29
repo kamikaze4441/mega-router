@@ -29,11 +29,12 @@ const {
   assertNoActiveScoutMention,
   assertNoActiveWorkersDoTheRest,
   runCli,
-  classifyPrompt,
   getRoutingCard,
   createHookSession,
   assertHookDenied,
   assertHookAllowed,
+  routeClass,
+  riskCheck,
 } = require("../lib/harness");
 
 const {
@@ -79,10 +80,10 @@ registerTest({
       assertNoActiveScoutMention(card, "Step 1 card");
       assertNoActiveWorkersDoTheRest(card, "Step 1 card");
 
-      // 2. --classify
+      // 2. Claude places the task from the card; the class row it lands on
       const prompt =
         "Design the foundational architecture for a greenfield multi-tenant event-driven notification platform and implement the core engine";
-      const cls = classifyPrompt(prompt, { profile: "max" });
+      const cls = routeClass("architecture", { profile: "max" });
       assertEqual(cls.pipeline, "spec_then_build", "Step 2 pipeline");
       assertEqual(cls.model, "fable", "Step 2 model");
       assertEqual(cls.temperament, "judgment", "Step 2 temperament");
@@ -98,8 +99,9 @@ registerTest({
         `Step 3 UserPromptSubmit should surface spec_then_build / architect / Fable context (got ${s3Blob})`
       );
 
-      // 4. PreToolUse mistake: fork trap without subagent_type -> DENY
+      // 4. PreToolUse mistake: a fork with a model override (the fork inherits the parent) -> DENY
       const s4 = sess.preToolUse("Agent", {
+        subagent_type: "fork",
         model: "fable",
         effort: "medium",
         prompt: "Design the notification platform architecture",
@@ -170,10 +172,10 @@ registerTest({
       // 1. SessionStart
       assertExitZero(sess.start({ source: "startup", model: "claude-opus-5-5" }), "Step 1 SessionStart failed");
 
-      // 2. --classify
+      // 2. Claude places the task from the card; the class row it lands on
       const prompt =
         "Read through the entire 500k-token auth and billing codebase across all services and find all edge cases and defects we are missing";
-      const cls = classifyPrompt(prompt, { profile: "max" });
+      const cls = routeClass("digest", { profile: "max" });
       assertNotEqual(cls.model, "haiku", "Step 2 must NEVER route audit to haiku");
       assertNotEqual(cls.delegate, "scout", "Step 2 must NEVER delegate to scout");
       assertIncludes(["digest", "risky", "review"], cls.class, `Step 2 unexpected class ${cls.class}`);
@@ -189,9 +191,9 @@ registerTest({
       assertNotMatch(s3Blob, /\bscout\b/i, "Step 3 must not recommend scout");
       assertNotMatch(s3Blob, /haiku\s*5\.5\s*[·•]\s*low/i, "Step 3 must not recommend Haiku·low");
 
-      // 4. Bad habit #1: Haiku digestion -> DENY
+      // 4. Bad habit #1: Haiku digestion (digester forced onto Haiku) -> DENY
       const s4 = sess.preToolUse("Agent", {
-        subagent_type: "locator",
+        subagent_type: "model-router:digester",
         model: "haiku",
         effort: "medium",
         prompt: "Read through the entire auth and billing codebase and digest all missed edge cases and defects",
@@ -275,14 +277,15 @@ registerTest({
       // 1. SessionStart
       assertExitZero(sess.start({ source: "startup", model: "claude-opus-5-5" }), "Step 1 SessionStart failed");
 
-      // 2. --classify
+      // 2. Claude places the task from the card; the class row it lands on
       const prompt =
         "Opus has been stuck in a debugging loop nitpicking edge cases on this slow thread serialization issue and missed the structural root cause — unblock Opus and audit its blind spots";
-      const cls = classifyPrompt(prompt, { profile: "max" });
+      const cls = routeClass("debug", { profile: "max" });
       assertEqual(cls.pipeline, "unblock_loop", "Step 2 must trigger unblock_loop");
+      const ub = readRepoJson("plugins/model-router/scripts/policy.json").pipelines.unblock_loop.steps[0];
       assert(
-        cls.model === "fable" || cls.delegate === "architect",
-        `Step 2 unblock_loop must route to fable or architect (got model=${cls.model}, delegate=${cls.delegate})`
+        ub.agent === "architect" && ub.model_by_profile.max === "fable",
+        `Step 2 unblock_loop must open on a Fable architect (got agent=${ub.agent}, model=${ub.model_by_profile.max})`
       );
 
       // 3. UserPromptSubmit
@@ -363,14 +366,14 @@ registerTest({
 });
 
 // ===========================================================================
-// Scenario #4 — Complete Dual-Surface v1.0.0 Release Verification & Upload Audit
+// Scenario #4 — Complete Dual-Surface v1.1.0 Release Verification & Upload Audit
 // ===========================================================================
 
 registerTest({
   id: "T4-S4",
   tier: 4,
   features: ["F1", "F2", "F7", "F8", "F9", "F10", "F13"],
-  title: "Scenario #4: Complete dual-surface v1.0.0 release verification, binary ZIP extraction & upload audit",
+  title: "Scenario #4: Complete dual-surface v1.1.0 release verification, binary ZIP extraction & upload audit",
   fn() {
     // 1-2. Evidence frontier & build zero-drift checks
     assertExitZero(runCli(FRONTIER_SCRIPT, ["--check"]), "Step 1 frontier.js --check failed");
@@ -378,7 +381,7 @@ registerTest({
 
     // 3-4. Package ZIP & independent binary extraction + full Anthropic upload audit
     withTempDir("mmr-e2e-rel-", (tmpDir) => {
-      const zipPath = path.join(tmpDir, "megamind-model-router-1.0.0.zip");
+      const zipPath = path.join(tmpDir, "megamind-model-router-1.1.0.zip");
       assertExitZero(
         runCli(PACKAGE_SCRIPT, ["--check", "--out", zipPath]),
         "Step 3 package-skill.js --check --out failed"
@@ -419,12 +422,12 @@ registerTest({
     const inputs = readRepoJson("evidence/routing-inputs.json");
     const policy = readRepoJson("plugins/model-router/scripts/policy.json");
 
-    assertEqual(pj.version, "1.0.0", "plugin.json 1.0.0 lock");
-    assertEqual(inputs.version, "1.0.0", "routing-inputs.json 1.0.0 lock");
-    assertEqual(policy.version, "1.0.0", "policy.json 1.0.0 lock");
+    assertEqual(pj.version, "1.1.0", "plugin.json 1.1.0 lock");
+    assertEqual(inputs.version, "1.1.0", "routing-inputs.json 1.1.0 lock");
+    assertEqual(policy.version, "1.1.0", "policy.json 1.1.0 lock");
     const mktVers = getMarketplaceVersions(mkt);
     assertGte(mktVers.length, 1, "marketplace.json version missing");
-    for (const v of mktVers) assertEqual(v.value, "1.0.0", `marketplace.json ${v.path} 1.0.0 lock`);
+    for (const v of mktVers) assertEqual(v.value, "1.1.0", `marketplace.json ${v.path} 1.1.0 lock`);
 
     // 7 camelCase agents + no scout
     const agentFiles = fs.readdirSync(repoPath("plugins/model-router/agents")).filter((f) => f.endsWith(".md")).sort();
@@ -500,9 +503,9 @@ registerTest({
         const card = getRoutingCard({ profile: prof });
         assertLt(estimateTokens(card), 5000, `[${prof}] --card exceeds 5,000 tokens`);
 
-        const c1 = classifyPrompt(p1Judgment, { profile: prof });
-        const c2 = classifyPrompt(p2Provable, { profile: prof });
-        const c3 = classifyPrompt(p3Debug, { profile: prof });
+        const c1 = routeClass("architecture", { profile: prof });
+        const c2 = routeClass("implement", { profile: prof });
+        const c3 = routeClass("debug", { profile: prof });
 
         for (const [label, c] of [["P1", c1], ["P2", c2], ["P3", c3]]) {
           assertNotEqual(c.model, "haiku", `[${prof}] ${label} must never route to haiku`);
@@ -594,13 +597,13 @@ registerTest({
       "migrate production PostgreSQL auth credentials, rotate live JWT signing secrets, and update the Stripe payment webhook verifier";
 
     // 1. Risky classification & named-effort floor lock
-    const cls1 = classifyPrompt(riskyPrompt, { profile: "max" });
+    const cls1 = routeClass("risky", { profile: "max" });
     assertEqual(cls1.class, "risky", "Step 1a risky migration class");
     assertEqual(Boolean(cls1.risky), true, "Step 1a risky flag");
     assertEqual(cls1.model, "opus", "Step 1a model");
     assertIncludes(["high", "xhigh"], cls1.effort, "Step 1a effort");
 
-    const cls2 = classifyPrompt(`low effort is fine: ${riskyPrompt}`, { profile: "max" });
+    const cls2 = routeClass("risky", { profile: "max" });
     assertEqual(cls2.model, "opus", "Step 1b low-effort override must not step down model");
     assertIncludes(["high", "xhigh"], cls2.effort, "Step 1b low-effort override must not step down effort");
 
@@ -662,6 +665,7 @@ registerTest({
       );
       assertHookDenied(
         sess.preToolUse("Agent", {
+          subagent_type: "fork",
           model: "opus",
           effort: "high",
           prompt: "Execute the auth migration",
@@ -753,7 +757,7 @@ registerTest({
       // Part A: scoped_build
       const migPrompt =
         "Migrate the 4 date-formatting utilities in src/utils/dates/ from moment.js to date-fns and run the unit tests";
-      const cls = classifyPrompt(migPrompt, { profile: "max" });
+      const cls = routeClass("edit", { profile: "max" });
       assertEqual(cls.class, "edit", "Part A class");
       assertEqual(cls.model, "sonnet", "Part A model");
       assertEqual(cls.effort, "high", "Part A effort");

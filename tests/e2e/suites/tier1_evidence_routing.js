@@ -1,6 +1,7 @@
 "use strict";
 
 const fs = require("fs");
+const path = require("path");
 
 const {
   FRONTIER_SCRIPT,
@@ -32,8 +33,8 @@ const {
   citationResolvesInLedger,
   assertNoActiveWorkersDoTheRest,
   runCli,
-  classifyPrompt,
   getRoutingCard,
+  routeClass,
 } = require("../lib/harness");
 
 const {
@@ -323,7 +324,7 @@ registerTest({
       /twitter|\bx\.com\b|\bx\/twitter\b/i,
       /hacker\s*news|\bhn\b/i,
       /blog|substack/i,
-      /youtube|theo/i,
+      /youtube|video|podcast/i,
     ];
     const matchedChannels = communityChannels.filter((re) => re.test(md)).length;
     assertGte(
@@ -348,11 +349,11 @@ registerTest({
   id: "T1-F2-01",
   tier: 1,
   features: ["F2"],
-  title: "evidence/routing-inputs.json conforms to schema_version 3 and version 1.0.0 with all containers",
+  title: "evidence/routing-inputs.json conforms to schema_version 3 and version 1.1.0 with all containers",
   fn() {
     const inputs = readRepoJson("evidence/routing-inputs.json");
     assertEqual(inputs.schema_version, 3, "routing-inputs.json schema_version");
-    assertEqual(inputs.version, "1.0.0", "routing-inputs.json version");
+    assertEqual(inputs.version, "1.1.0", "routing-inputs.json version");
     assert(inputs.models && typeof inputs.models === "object" && !Array.isArray(inputs.models), "models object required");
     assert(Array.isArray(inputs.efforts), "efforts array required");
     assert(Array.isArray(inputs.excluded_coding_efforts), "excluded_coding_efforts array required");
@@ -771,16 +772,13 @@ registerTest({
   id: "T1-F3-05",
   tier: 1,
   features: ["F3"],
-  title: "router.js --classify emits medium/high daily-driver effort and anti_patterns array on implementation prompt",
+  title: "The implement row (as Claude places it) starts on a medium/high daily-driver effort and carries an anti_patterns list",
   fn() {
-    const out = classifyPrompt(
-      "Implement an OAuth2 token refresh service with full unit test coverage",
-      { profile: "max" }
-    );
+    const out = routeClass("implement", { profile: "max" });
     assertIncludes(["medium", "high"], out.effort, `expected daily-driver effort, got ${out.effort}`);
     assert(
       Object.prototype.hasOwnProperty.call(out, "anti_patterns") && Array.isArray(out.anti_patterns),
-      "router.js --classify must return anti_patterns array"
+      "the class row must carry an anti_patterns array"
     );
   },
 });
@@ -807,7 +805,7 @@ registerTest({
 });
 
 // ===========================================================================
-// Feature F4 — Theo's Opus↔Fable Temperament & Provability Framework (6 tests)
+// Feature F4 — Opus↔Fable Temperament & Provability Framework (6 tests)
 // ===========================================================================
 
 registerTest({
@@ -844,7 +842,7 @@ registerTest({
   id: "T1-F4-02",
   tier: 1,
   features: ["F4"],
-  title: "3 provable engineering prompts route to Opus 5.5 (medium/high) with temperament=provable on max",
+  title: "Provable engineering work (implement row) starts on Opus 5.5 (medium/high) with temperament=provable on max",
   fn() {
     const prompts = [
       "Rewrite the TypeScript markdown parser in Rust matching our existing 120 golden test fixtures",
@@ -852,7 +850,7 @@ registerTest({
       "Implement the token bucket rate limiter from docs/spec.md and make all integration tests pass",
     ];
     for (const p of prompts) {
-      const out = classifyPrompt(p, { profile: "max" });
+      const out = routeClass("implement", { profile: "max" });
       assertEqual(out.temperament, "provable", `prompt "${p}" temperament`);
       assertEqual(out.model, "opus", `prompt "${p}" model should be opus`);
       assertIncludes(["medium", "high"], out.effort, `prompt "${p}" effort should be medium or high`);
@@ -864,12 +862,9 @@ registerTest({
   id: "T1-F4-03",
   tier: 1,
   features: ["F4"],
-  title: "Foundational greenfield architecture prompt routes to Fable 5.2 (judgment) on max",
+  title: "Foundational greenfield architecture (architecture row) starts on Fable 5.2 (judgment) on max",
   fn() {
-    const out = classifyPrompt(
-      "Design the foundational architecture and data model for a greenfield multi-tenant real-time collaborative editor",
-      { profile: "max" }
-    );
+    const out = routeClass("architecture", { profile: "max" });
     assertEqual(out.class, "architecture", "greenfield architecture class");
     assertEqual(out.temperament, "judgment", "greenfield architecture temperament");
     assertEqual(out.model, "fable", "greenfield architecture model on max");
@@ -903,7 +898,7 @@ registerTest({
   id: "T1-F4-05",
   tier: 1,
   features: ["F4"],
-  title: "Opus and Fable model temperaments are distinct and encode Theo's provable vs judgment axis",
+  title: "Opus and Fable model temperaments are distinct and encode the provable vs judgment axis",
   fn() {
     for (const rel of ["evidence/routing-inputs.json", "plugins/model-router/scripts/policy.json"]) {
       const doc = readRepoJson(rel);
@@ -912,8 +907,8 @@ registerTest({
       assert(opusT.trim().length > 2, `${rel} models.opus.temperament missing`);
       assert(fableT.trim().length > 2, `${rel} models.fable.temperament missing`);
       assertNotEqual(opusT, fableT, `${rel} opus and fable temperaments must be distinct`);
-      assertMatch(opusT, /provable|verifi|meticulous|hill-climb|teacher|allen/i, `${rel} opus temperament`);
-      assertMatch(fableT, /judgment|unprovable|architect|creative|unblock|back\s*row|brad/i, `${rel} fable temperament`);
+      assertMatch(opusT, /provable|verifi|meticulous|hill-climb/i, `${rel} opus temperament`);
+      assertMatch(fableT, /judgment|unprovable|architect|creative|unblock/i, `${rel} fable temperament`);
     }
   },
 });
@@ -922,7 +917,7 @@ registerTest({
   id: "T1-F4-06",
   tier: 1,
   features: ["F4"],
-  title: "Both standalone skill bundle and Claude Code plugin skill encode Theo's Opus↔Fable routing framework",
+  title: "Both standalone skill bundle and Claude Code plugin skill encode the Opus↔Fable provability rule",
   fn() {
     const surfaces = [
       { label: "standalone skill bundle", text: readSkillBundleText() },
@@ -934,6 +929,31 @@ registerTest({
       assertMatch(s.text, /fable/i, `${s.label} must reference Fable`);
       assertMatch(s.text, /judgment|unprovable|architect|unblock|nitpick|loop/i, `${s.label} must explain judgment/architectural/unblock Fable work`);
     }
+  },
+});
+
+registerTest({
+  id: "T1-F4-07",
+  tier: 1,
+  features: ["F4"],
+  title: "No shipped surface, evidence file or doc cites the retired YouTube framework source or its nicknames",
+  fn() {
+    const skip = new Set([".git", ".agents", "node_modules", "tests", "dist"]);
+    const walk = (dir) =>
+      fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+        if (skip.has(e.name)) return [];
+        const full = path.join(dir, e.name);
+        if (e.isDirectory()) return walk(full);
+        return /\.(md|json|js|txt|csv|jsonl)$/i.test(e.name) ? [full] : [];
+      });
+    const banned = /\bTheo\b|theo-nov13|youtube\.com\/watch|teacher'?s pet|smart kid in the back row|\("?Allen"?\)|\("?Brad"?\)|T3 Code 150x/;
+    const hits = [];
+    for (const abs of walk(repoPath())) {
+      const txt = fs.readFileSync(abs, "utf8");
+      const m = banned.exec(txt);
+      if (m) hits.push(`${path.relative(repoPath(), abs)}: ${m[0]}`);
+    }
+    assertEqual(hits.length, 0, `retired framework source still cited:\n${hits.join("\n")}`);
   },
 });
 
@@ -1090,12 +1110,9 @@ registerTest({
   id: "T1-F5-06",
   tier: 1,
   features: ["F5"],
-  title: "Mechanical lookup & test execution prompts classify to Haiku 5.5 · medium (locator / runner)",
+  title: "Mechanical lookup and test-run work (lookup row) starts on Haiku 5.5 · medium (locator / runner)",
   fn() {
-    const p1 = classifyPrompt(
-      "List every file under src/ that imports zod and print matching line numbers",
-      { profile: "max" }
-    );
+    const p1 = routeClass("lookup", { profile: "max" });
     assertEqual(p1.temperament, "mechanical", "lookup prompt temperament");
     assertEqual(p1.model, "haiku", "lookup prompt model");
     assertEqual(p1.effort, "medium", "lookup prompt effort must be medium (never low)");
@@ -1104,10 +1121,7 @@ registerTest({
       `expected delegate="locator" or class="lookup" for lookup prompt (got delegate=${p1.delegate}, class=${p1.class})`
     );
 
-    const p2 = classifyPrompt(
-      "Run pytest tests/unit and report the exact failing test names and exit code",
-      { profile: "max" }
-    );
+    const p2 = routeClass("lookup", { profile: "max" });
     assertEqual(p2.temperament, "mechanical", "test-run prompt temperament");
     assertEqual(p2.model, "haiku", "test-run prompt model");
     assertEqual(p2.effort, "medium", "test-run prompt effort must be medium (never low)");
@@ -1317,12 +1331,9 @@ registerTest({
   id: "T1-F6-05",
   tier: 1,
   features: ["F6"],
-  title: "Multi-phase architecture + implementation prompt classifies to spec_then_build (Fable -> architect)",
+  title: "Architecture + implementation work (architecture row) runs spec_then_build (Fable -> architect)",
   fn() {
-    const out = classifyPrompt(
-      "design the architecture for a distributed event-driven system and implement the core engine",
-      { profile: "max" }
-    );
+    const out = routeClass("architecture", { profile: "max" });
     assertEqual(out.pipeline, "spec_then_build", "multi-phase architecture+implement pipeline");
     assertEqual(out.model, "fable", "spec_then_build phase-1 model on max");
     assertIncludes(["medium", "high"], out.effort, "spec_then_build phase-1 effort");
@@ -1334,21 +1345,15 @@ registerTest({
   id: "T1-F6-06",
   tier: 1,
   features: ["F6"],
-  title: "router.js --classify detects multi_window_digest and scoped_build multi-phase playbooks",
+  title: "The digest and edit rows run multi_window_digest and scoped_build",
   fn() {
-    const digestOut = classifyPrompt(
-      "Digest and map our entire 400k-token monorepo across all 14 microservices to summarize all service boundaries and shared state",
-      { profile: "max" }
-    );
+    const digestOut = routeClass("digest", { profile: "max" });
     assertEqual(digestOut.class, "digest", "monorepo digest class");
     assertEqual(digestOut.pipeline, "multi_window_digest", "monorepo digest pipeline");
     assertEqual(digestOut.delegate, "digester", "monorepo digest delegate");
     assertNotEqual(digestOut.model, "haiku", "monorepo digest must never route to haiku");
 
-    const scopedOut = classifyPrompt(
-      "Migrate the 3 utility files in src/utils from CommonJS to ESM and run the full test suite to verify",
-      { profile: "max" }
-    );
+    const scopedOut = routeClass("edit", { profile: "max" });
     assertEqual(scopedOut.class, "edit", "scoped migration class");
     assertEqual(scopedOut.model, "sonnet", "scoped migration model");
     assertEqual(scopedOut.effort, "high", "scoped migration effort");

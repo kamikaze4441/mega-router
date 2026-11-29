@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 "use strict";
-// megamind-model-router v1.0.0 — Single-Source-of-Truth Build & Drift Checker
+// megamind-model-router v1.1.0 — Single-Source-of-Truth Build & Drift Checker
 // Zero external dependencies (Node 18+ built-ins ONLY: fs, path, crypto).
 //
 // Reads & validates:
@@ -841,7 +841,7 @@ function validateInputs(inputs, sourceRegistry, csvSourcesUsed = null, bySourceB
   };
 
   check(inputs.schema_version === 3, `schema_version must be 3 (got ${inputs.schema_version})`);
-  check(inputs.version === "1.0.0", `version must be "1.0.0" (got ${inputs.version})`);
+  check(inputs.version === "1.1.0", `version must be "1.1.0" (got ${inputs.version})`);
   check(inputs.default_profile === "max", `default_profile must be "max" (got ${inputs.default_profile})`);
 
   // Trust weights
@@ -1268,10 +1268,15 @@ function validateInputs(inputs, sourceRegistry, csvSourcesUsed = null, bySourceB
         check(
           typeof ag.autoCompactWindow === "number" &&
             Number.isInteger(ag.autoCompactWindow) &&
-            ag.autoCompactWindow >= 100000,
-          `agents.${aName}.autoCompactWindow must be an integer >= 100000 (got ${JSON.stringify(ag.autoCompactWindow)})`
+            ag.autoCompactWindow >= 100000 &&
+            ag.autoCompactWindow <= 1000000,
+          `agents.${aName}.autoCompactWindow must be an integer in 100000..1000000 (got ${JSON.stringify(ag.autoCompactWindow)})`
         );
       }
+      check(
+        Number.isInteger(ag.autoCompactWindow),
+        `agents.${aName}.autoCompactWindow must be set so no subagent climbs to the ~1M model limit before compacting`
+      );
       if (hasOwn(ag, "color") && ag.color !== null && ag.color !== undefined) {
         check(
           typeof ag.color === "string" && /^[a-z0-9-]+$/i.test(ag.color),
@@ -1589,6 +1594,78 @@ function validateInputs(inputs, sourceRegistry, csvSourcesUsed = null, bySourceB
     );
     check(isNonEmptyString(inputs.orchestrator.keyword_on), "orchestrator.keyword_on must be a non-empty string");
     check(isNonEmptyString(inputs.orchestrator.keyword_off), "orchestrator.keyword_off must be a non-empty string");
+    const roles = inputs.orchestrator.roles;
+    check(isPlainObject(roles), "orchestrator.roles must map every session model to its orchestrator role");
+    if (isPlainObject(roles)) {
+      for (const mKey of EXPECTED_MODELS) {
+        const r = roles[mKey];
+        check(isPlainObject(r), `orchestrator.roles.${mKey} missing`);
+        if (!isPlainObject(r)) continue;
+        check(typeof r.orchestrates === "boolean", `orchestrator.roles.${mKey}.orchestrates must be boolean`);
+        check(isNonEmptyString(r.role), `orchestrator.roles.${mKey}.role must be a non-empty string`);
+        check(Array.isArray(r.playbooks) && r.playbooks.every((pb) => EXPECTED_PIPELINES.includes(pb)), `orchestrator.roles.${mKey}.playbooks must list known playbooks`);
+        check(Array.isArray(r.handles) && r.handles.every((c) => EXPECTED_CLASSES.includes(c)), `orchestrator.roles.${mKey}.handles must list known classes`);
+        check(r.orchestrates || r.playbooks.length === 0, `orchestrator.roles.${mKey} does not orchestrate, so it must run no playbooks`);
+      }
+      check(roles.haiku && roles.haiku.orchestrates === false, "orchestrator.roles.haiku must not orchestrate (Sonnet is the orchestrator floor)");
+      check(
+        roles.opus && Array.isArray(roles.opus.playbooks) && EXPECTED_PIPELINES.every((pb) => roles.opus.playbooks.includes(pb)),
+        "orchestrator.roles.opus must run every playbook"
+      );
+    }
+    const esc = inputs.orchestrator.escalation;
+    check(isPlainObject(esc), "orchestrator.escalation missing");
+    if (isPlainObject(esc)) {
+      check(Number.isInteger(esc.failed_checks_to_climb) && esc.failed_checks_to_climb >= 1, "orchestrator.escalation.failed_checks_to_climb must be a positive integer");
+      check(Array.isArray(esc.climb_order) && esc.climb_order.length >= 2 && esc.climb_order.every((a) => EXPECTED_AGENTS.includes(a)), "orchestrator.escalation.climb_order must list known agents");
+      for (const k of ["at_turn_start", "climb_rule", "unchecked_review_rule", "risky_rule"]) {
+        check(isNonEmptyString(esc[k]), `orchestrator.escalation.${k} must be a non-empty string`);
+      }
+      const hu = esc.hand_up;
+      check(isPlainObject(hu) && isPlainObject(hu.targets), "orchestrator.escalation.hand_up.targets missing");
+      if (isPlainObject(hu) && isPlainObject(hu.targets)) {
+        for (const [cls, agent] of Object.entries(hu.targets)) {
+          check(Boolean(inputs.classes && inputs.classes[cls]), `orchestrator.escalation.hand_up: unknown class "${cls}"`);
+          check(agent === "general-purpose" || EXPECTED_AGENTS.includes(agent), `orchestrator.escalation.hand_up: unknown agent "${agent}" for "${cls}"`);
+        }
+      }
+    }
+    const ho = inputs.orchestrator.handoff;
+    check(isPlainObject(ho) && isNonEmptyString(ho.rule) && isNonEmptyString(ho.file_hint), "orchestrator.handoff needs rule and file_hint");
+  }
+
+  // Context-budget validation
+  const ctx = inputs.context;
+  check(isPlainObject(ctx), "missing context block");
+  if (isPlainObject(ctx)) {
+    check(Number.isInteger(ctx.main_session_window) && ctx.main_session_window >= 100000 && ctx.main_session_window <= 1000000, "context.main_session_window must be 100000..1000000");
+    check(isNonEmptyString(ctx.main_session_command) && ctx.main_session_command.includes(String(ctx.main_session_window)), "context.main_session_command must name context.main_session_window");
+    check(Number.isInteger(ctx.digest_shard_max_tokens) && ctx.digest_shard_max_tokens > 0, "context.digest_shard_max_tokens must be a positive integer");
+    check(
+      inputs.agents && inputs.agents.digester && ctx.digest_shard_max_tokens < inputs.agents.digester.autoCompactWindow,
+      "context.digest_shard_max_tokens must stay below the digester's autoCompactWindow so a shard never compacts mid-read"
+    );
+    check(isNonEmptyString(ctx.milestone_handoff_rule) && isNonEmptyString(ctx.compaction_note), "context needs milestone_handoff_rule and compaction_note");
+  }
+
+  // Risk tripwire validation (the hook's only prompt reading)
+  const rt = inputs.risk_tripwire;
+  check(isPlainObject(rt), "missing risk_tripwire block");
+  if (isPlainObject(rt)) {
+    check(isFiniteNumber(rt.threshold) && rt.threshold > 0, "risk_tripwire.threshold must be a positive number");
+    const w = rt.weights || {};
+    for (const k of ["explicit", "destructive", "changing", "per_object", "max_objects"]) {
+      check(isFiniteNumber(w[k]) && w[k] > 0, `risk_tripwire.weights.${k} must be a positive number`);
+    }
+    check(w.explicit >= rt.threshold, "risk_tripwire.weights.explicit must reach the threshold on its own");
+    const pats = { explicit: rt.explicit, destructive_actions: rt.destructive_actions, changing_actions: rt.changing_actions, high_stakes_objects: rt.high_stakes_objects };
+    for (const [k, v] of Object.entries(pats)) {
+      const src = Array.isArray(v) ? v.join("|") : v;
+      check(isNonEmptyString(src), `risk_tripwire.${k} must be a non-empty pattern`);
+      if (isNonEmptyString(src)) {
+        try { new RegExp(src, "gi"); } catch (e) { check(false, `risk_tripwire.${k} does not compile: ${e.message}`); }
+      }
+    }
   }
 
   // Full constraints validation (all 4 sub-objects)
@@ -1827,6 +1904,8 @@ function buildPolicyJson(inputs, csvSummary, bySourceBench, sourceRegistry) {
     fableProfiles[profName] = entry;
   }
 
+  // The guard is a lookup table over (agent, model, effort). It never classifies prompt text;
+  // the only text it reads is an explicit opt-in marker (escalation_pass1, math/science ceiling, fable confirmation).
   const guardRules = {
     matcher: inputs.constraints.claude_code_hooks.pre_tool_use_matcher,
     forbidden_matchers: forbiddenMatchers,
@@ -1835,6 +1914,8 @@ function buildPolicyJson(inputs, csvSummary, bySourceBench, sourceRegistry) {
     valid_efforts: inputs.efforts.slice(),
     coding_excluded_efforts: inputs.excluded_coding_efforts.slice(),
     plugin_agent_prefix: "model-router:",
+    builtin_agents: ["fork", "general-purpose", "explore", "plan", "claude-code-guide", "statusline-setup"],
+    inherit_session_model_agents: ["general-purpose", "plan"],
     retired_agents: {
       scout: {
         action: "deny",
@@ -1843,14 +1924,9 @@ function buildPolicyJson(inputs, csvSummary, bySourceBench, sourceRegistry) {
       },
     },
     agents: guardAgents,
-    non_fork_routing: {
+    fork_override: {
       anti_pattern_id: apFork.id,
       action: apFork.action,
-      require_subagent_type_when_routing_model_or_effort: Boolean(
-        inputs.constraints.claude_code_subagent.require_non_fork_subagent_type_for_routing
-      ),
-      reject_fork_with_model_or_effort: true,
-      require_model_on_untyped_non_fork_agent: true,
       reason: apFork.reason,
     },
     opus_low_agentic_trap: {
@@ -1858,8 +1934,6 @@ function buildPolicyJson(inputs, csvSummary, bySourceBench, sourceRegistry) {
       action: apOpusLow.action,
       model: apOpusLow.match.model,
       effort: apOpusLow.match.effort,
-      blocked_classes: apOpusLow.match.classes.slice(),
-      blocked_agents: [...nonHaikuAgents, "general-purpose"],
       exception: apOpusLow.exception,
       exception_markers: [
         "escalation_pass1=true",
@@ -1868,6 +1942,7 @@ function buildPolicyJson(inputs, csvSummary, bySourceBench, sourceRegistry) {
         "[escalation_pass1]",
         "checkable_escalation",
       ],
+      exception_ineligible_agents: ["general-purpose", "explore", "plan"],
       redirect: apOpusLow.redirect,
       reason: apOpusLow.reason,
     },
@@ -1877,8 +1952,6 @@ function buildPolicyJson(inputs, csvSummary, bySourceBench, sourceRegistry) {
         action: apFableMax.action,
         model: apFableMax.match.model,
         effort: apFableMax.match.effort,
-        blocked_classes: apFableMax.match.classes.slice(),
-        blocked_agents: [...nonHaikuAgents, "general-purpose"],
         exception: apFableMax.exception,
         exception_markers: [
           "explicit_user_math_science_ceiling",
@@ -1894,8 +1967,6 @@ function buildPolicyJson(inputs, csvSummary, bySourceBench, sourceRegistry) {
         action: apSonnetMax.action,
         model: apSonnetMax.match.model,
         effort: apSonnetMax.match.effort,
-        blocked_classes: apSonnetMax.match.classes.slice(),
-        blocked_agents: ["builder", "digester", "implementer", "reviewer", "general-purpose"],
         exception: apSonnetMax.exception,
         exception_markers: [],
         redirect: apSonnetMax.redirect,
@@ -1907,36 +1978,14 @@ function buildPolicyJson(inputs, csvSummary, bySourceBench, sourceRegistry) {
       action: apHaikuLow.action,
       model: apHaikuLow.match.model,
       effort: apHaikuLow.match.effort,
-      applies_to_subagents: true,
-      blocked_agents: [...haikuAgents, "general-purpose", "Explore"],
-      exception: apHaikuLow.exception,
       redirect: apHaikuLow.redirect,
       reason: apHaikuLow.reason,
     },
-    haiku_semantic_ban: {
+    haiku_mechanical_only: {
       anti_pattern_id: apHaikuSem.id,
       action: apHaikuSem.action,
       model: apHaikuSem.match.model,
-      effort: apHaikuSem.match.effort,
-      allowed_mechanical_agents: haikuAgents,
-      forbidden_agents: nonHaikuAgents,
-      forbidden_classes: apHaikuSem.match.classes.slice(),
-      forbidden_prompt_patterns: {
-        digest:
-          "(?:digest|comprehend|understand\\s+(?:the\\s+)?(?:whole|entire|full)?\\s*codebase|summari[sz]e\\s+(?:the\\s+)?(?:architecture|codebase|repo)|find\\s+(?:all\\s+)?(?:missing\\s+)?edge\\s*cases|defect\\s+(?:hunt|search)|audit\\s+(?:the\\s+)?codebase|cross-file\\s+invariants?)",
-        research:
-          "(?:deep\\s+research|web\\s+research|literature\\s+review|compare\\s+(?:sources|frameworks|options|architectures)|fact[- ]?check|synthesi[sz]e\\s+(?:sources|findings)|evaluate\\s+trade[- ]?offs)",
-        architecture:
-          "(?:architect(?:ure)?|system\\s+design|design\\s+spec(?:ification)?|rfc|adr|greenfield\\s+design|unblock\\s+loop|blind[- ]?spot\\s+audit)",
-        implement:
-          "(?:implement\\s+(?:feature|module|engine|from\\s+spec)|multi-file\\s+(?:refactor|feature)|write\\s+(?:new\\s+)?(?:code|feature|module|service|component)|build\\s+(?:the\\s+)?(?:feature|system|harness))",
-        edit:
-          "(?:edit\\s+(?:file|code|module)|modify\\s+(?:code|source)|refactor\\s+(?:function|module|file)|apply\\s+(?:patch|fix)|fix\\s+(?:the\\s+)?bug|migrate\\s+code)",
-        debug:
-          "(?:root[- ]?cause|debug\\s+(?:why|failure|race|crash|incident)|diagnose\\s+(?:why|bug|failure)|investigate\\s+(?:why|root\\s+cause|flaky|deadlock))",
-        review:
-          "(?:code\\s+review|review\\s+(?:this\\s+)?(?:pr|diff|patch|changes|code)|security\\s+(?:review|audit)|verify\\s+correctness|adversarial\\s+review)",
-      },
+      allowed_agents: haikuAgents,
       redirects: apHaikuSem.redirect,
       reason: apHaikuSem.reason,
     },
@@ -1945,10 +1994,8 @@ function buildPolicyJson(inputs, csvSummary, bySourceBench, sourceRegistry) {
       min_model: inputs.classes.risky.start.max[0],
       min_effort: inputs.classes.risky.start.max[1],
       pause_on_session_models: ["haiku", "sonnet"],
-      deny_subagent_models: ["haiku", "sonnet"],
       no_step_down: Boolean(inputs.classes.risky.no_step_down),
       plan_first: Boolean(inputs.classes.risky.plan_first),
-      warn_fable_cyber_bio_fallback: true,
       reason: inputs.classes.risky.reason,
     },
     fable_policy: {
@@ -1964,34 +2011,6 @@ function buildPolicyJson(inputs, csvSummary, bySourceBench, sourceRegistry) {
         threshold_tokens: inputs.models.haiku.long_context_cliff.threshold_tokens,
         required_auto_compact_window: inputs.constraints.claude_code_subagent.min_auto_compact_window,
         escalate_to: apHaiku100k.redirect,
-      },
-      written_spec_on_step_down: {
-        anti_pattern_id: apStepDown.id,
-        require_written_spec: true,
-      },
-      small_task_solo_boundary: {
-        anti_pattern_id: apSmallTax.id,
-        max_loc_solo: inputs.rules.small_bug.max_code_lines,
-      },
-      review_round_cap: {
-        anti_pattern_id: apReviewCap.id,
-        max_rounds: inputs.classes.review.max_review_rounds,
-      },
-      subagent_cache_ttl: {
-        anti_pattern_id: apCacheTtl.id,
-        default_ttl: "5m",
-      },
-      mid_session_switch: {
-        anti_pattern_id: apMidSwitch.id,
-        prefer_effort_or_subagent: true,
-      },
-      max_tokens_cliff: {
-        anti_pattern_id: apMaxTok.id,
-        min_recommended_max_tokens: 65536,
-      },
-      safety_fallback_ipi: {
-        anti_pattern_id: apSafetyIpi.id,
-        recommend_config_ask_before_fallback: true,
       },
     },
   };
@@ -2034,10 +2053,158 @@ function buildPolicyJson(inputs, csvSummary, bySourceBench, sourceRegistry) {
         "passive blanket-worker delegation"
       ),
     },
+    context: inputs.context,
+    risk_tripwire: inputs.risk_tripwire,
     anti_patterns: inputs.anti_patterns,
     constraints: inputs.constraints,
     guard_rules: guardRules,
   };
+}
+
+// ============================================================================
+// BUILD SESSION CARDS (SessionStart / PostModelSwitch context, one per profile)
+// ============================================================================
+
+/**
+ * Pre-render the routing card for every profile so router.js only has to add
+ * the "This session" line. The card is the whole routing contract Claude reads:
+ * Claude places the task itself; the hook no longer classifies prompts.
+ */
+/** One line naming where a session below a class's start tier hands that class, per profile. */
+function handUpText(src, prof, pre) {
+  const hu = src.orchestrator && src.orchestrator.escalation && src.orchestrator.escalation.hand_up;
+  if (!hu || !hu.targets) return "";
+  const lab = (m, e) => `${src.models[m] ? src.models[m].label : m} · ${e}`;
+  const allowed = new Set(((src.profiles || {})[prof] || {}).models || Object.keys(src.models));
+  const groups = new Map();
+  for (const [cls, agent] of Object.entries(hu.targets)) {
+    let t;
+    if (agent === "general-purpose") {
+      const st = (src.classes[cls].start || {})[prof] || src.classes[cls].start.max;
+      const pair = allowed.has(st[0]) ? st : ["opus", "high"];
+      t = `general-purpose (omit subagent_type; model ${pair[0]}, effort ${pair[1]})`;
+    } else {
+      const ag = src.agents[agent];
+      const pair = prof === "pro" && ag.pro_fallback_model ? [ag.pro_fallback_model, ag.pro_fallback_effort || ag.effort] : [ag.model, ag.effort];
+      t = `${pre}${agent} (${lab(pair[0], pair[1])}${prof === "lean" && pair[0] === "fable" ? ", confirm first" : ""})`;
+    }
+    if ((hu.ask_first || []).includes(cls)) t = `ask first, then ${t}`;
+    if (!groups.has(t)) groups.set(t, []);
+    groups.get(t).push(cls);
+  }
+  return `Hand-up targets (pass the prompt verbatim): ${[...groups].map(([t, c]) => `${c.join(", ")} → ${t}`).join("; ")}.`;
+}
+
+function buildSessionCards(policy) {
+  const lab = (m, e) => {
+    const base = policy.models[m] ? policy.models[m].label : m;
+    return e ? `${base} · ${e}` : base;
+  };
+  const LP = p => lab(p[0], p[1]);
+  const eq = (x, y) => x[0] === y[0] && x[1] === y[1];
+  const pick = (obj, prof) => (obj && (obj[prof] || obj.max)) || null;
+  const models = policy.models;
+  const o = policy.orchestrator || {};
+  const ctx = policy.context || {};
+  const sub = (policy.pricing_economics && policy.pricing_economics.subscription_vs_api_divergence) || {};
+  const pre = policy.guard_rules.plugin_agent_prefix;
+  const priority = ["risky", "debug", "architecture", "digest", "implement", "review", "research", "edit", "write", "lookup", "quick"];
+
+  const row = (cls, prof) => {
+    const e = policy.classes[cls];
+    const allowed = new Set(policy.profiles[prof].models);
+    const fbk = policy.guard_rules.fable_policy.profiles[prof].fallback || { model: "opus", effort: "high" };
+    const fit = p => (allowed.has(p[0]) ? [...p] : [fbk.model, fbk.effort]);
+    const start = fit(pick(e.start, prof));
+    const checked = fit(pick(e.checked_start, prof) || start);
+    const ladder = (pick(e.ladder, prof) || [start]).filter(p => allowed.has(p[0]));
+    const i = ladder.findIndex(p => eq(p, start));
+    return { e, start, checked, climb: i >= 0 ? ladder.slice(i + 1) : ladder.filter(p => !eq(p, start)) };
+  };
+
+  const cards = {};
+  for (const prof of Object.keys(policy.profiles)) {
+    const profObj = policy.profiles[prof];
+    const allowed = new Set(profObj.models);
+    const groups = new Map();
+    for (const cls of policy.class_order.filter(k => k !== "unsure")) {
+      const { e, start, checked, climb } = row(cls, prof);
+      let t = LP(start) + (eq(start, checked) ? "" : ` (${LP(checked)} with a cheap check)`);
+      if (e.plan_first) t += ", plan first";
+      if (e.no_step_down) t += ", never lower";
+      if (climb.length) t += `, then ${climb.map(LP).join(" → ")}`;
+      if (e.not_below_author) t += ", never below author tier";
+      if (e.max_review_rounds) t += `, <=${e.max_review_rounds} rounds`;
+      if (e.max_context_tokens) t += `, <=${Math.round(e.max_context_tokens / 1000)}K`;
+      if (!groups.has(t)) groups.set(t, []);
+      groups.get(t).push(`${cls} (${e.help || cls})`);
+    }
+    const ladders = [...groups].map(([k, v]) => `${v.join(", ")}: ${k}`).join("; ");
+    const unsure = row("unsure", prof).start;
+    const risky = row("risky", prof).start;
+
+    let profLine;
+    if (prof === "max") profLine = `Max/Ultra plan (~${sub.opus_vs_fable_max_headroom_ratio || 4}x Opus headroom vs Fable's ${sub.fable_weekly_cap_pct || 50}% weekly cap; fable_weight=${profObj.fable_weight}x).`;
+    else if (prof === "api") profLine = `Direct API plan (cache-read parity: Fable $${Number(models.fable.cache_read_per_mtok).toFixed(2)} == Opus $${Number(models.opus.cache_read_per_mtok).toFixed(2)}/MTok; fable_weight=${profObj.fable_weight}x).`;
+    else if (prof === "pro") profLine = `Pro plan (no included Fable allowance; escalations cap at ${lab("opus")}; architect uses ${lab(policy.agents.architect.pro_fallback_model || "opus", policy.agents.architect.pro_fallback_effort || "high")}).`;
+    else if (prof === "lean") profLine = `Lean conservation plan (fable_weight=${profObj.fable_weight}x; Fable is never spawned automatically, so confirm with the user before escalating to Fable).`;
+    else profLine = `${prof} plan.`;
+    const provLine = prof === "pro"
+      ? `${lab("opus")} does provable, checkable engineering (building from specs, multi-file builds, test harnesses, audits). Pro has no Fable tier, so use ${lab("opus")} high or xhigh for architectural judgment and for breaking stuck loops.`
+      : `${lab("opus")} does provable, checkable engineering (building from specs, multi-file builds, test harnesses, audits; ~${sub.opus_vs_fable_max_headroom_ratio || 4}x Max headroom). ${lab("fable")} does judgment that no test can check (architecture, creative or UI taste, blind-spot audits) and breaks stuck Opus loops.`;
+
+    const R = policy.rules;
+    const rules = [];
+    if (R.small_bug) rules.push(`${R.small_bug.ask} ${String(R.small_bug.then).replace("{pair}", LP(row(R.small_bug.as, prof).start))}`);
+    if (R.named_effort) rules.push(`${R.named_effort.ask} ${String(R.named_effort.then).replace("{where}", "the start model of that kind of work").replace("{floor}", LP(row(R.named_effort.floor_class || "risky", prof).start))}`);
+    if (R.unblock_escalation) rules.push(`${R.unblock_escalation.ask} ${prof === "pro" ? String(R.unblock_escalation.then).replace(/Fable medium\/high/gi, "Opus xhigh").replace(/Fable/gi, "Opus") : R.unblock_escalation.then}`);
+    if (R.cache_preservation) rules.push(`${R.cache_preservation.ask} ${R.cache_preservation.then}`);
+
+    const roles = Object.keys(models).filter(m => o.roles[m] && allowed.has(m)).map(m => `${lab(m)}: ${o.roles[m].role}`).join(" ");
+    const caps = Object.values(policy.agents).map(a => `${a.name} ${Math.round(a.autoCompactWindow / 1000)}K`).join(", ");
+    const agents = Object.values(policy.agents).map(ag => {
+      const pair = prof === "pro" && ag.pro_fallback_model ? [ag.pro_fallback_model, ag.pro_fallback_effort || ag.effort] : [ag.model, ag.effort];
+      const tags = [ag.readonly ? "read-only" : null, prof === "lean" && pair[0] === "fable" ? "confirm first" : null].filter(Boolean);
+      return `${pre}${ag.name} (${LP(pair)}${tags.length ? ", " + tags.join(", ") : ""})`;
+    }).join("; ");
+    const pipes = Object.entries(policy.pipelines).map(([pid, p]) => `${pid}: ` + p.steps.map(s => {
+      const who = s.agent || (s.runs_in_main_session ? "main" : s.phase);
+      const pair = [(s.model_by_profile && s.model_by_profile[prof]) || "opus", (s.effort_by_profile && s.effort_by_profile[prof]) || "high"];
+      return `${who}${s.optional ? "?" : ""} (${LP(pair)}${s.escalation_pass1 ? " escalation_pass1=true" : ""})`;
+    }).join(" → ")).join("; ");
+    const pretty = id => {
+      const m = /^claude-([a-z]+)-(\d+)(?:-(\d+))?/i.exec(String(id || ""));
+      return m ? `${m[1][0].toUpperCase()}${m[1].slice(1)} ${m[2]}${m[3] ? "." + m[3] : ""}` : String(id || "");
+    };
+    const ofb = models.opus.safety_fallback || {};
+    const ffb = models.fable.safety_fallback || {};
+    const econ = Object.values(models).map(m => {
+      const base = `${String(m.label).replace(/ \d.*/, "")} $${m.input_per_mtok}/$${m.output_per_mtok} (cache $${m.cache_read_per_mtok})`;
+      return m.long_context_cliff ? `${base} ${m.long_context_cliff.multiplier}x >${Math.round(m.long_context_cliff.threshold_tokens / 1000)}K` : base;
+    }).join("; ");
+    const esc = o.escalation;
+    const on = o.keyword_on || "orchestrate", off = o.keyword_off || "solo";
+
+    const lines = [
+      `model-router (plugin v${policy.version}, ${prof} plan). On every prompt, place the task yourself from the table below before you start, then act in this session's orchestrator role.`,
+      `- Orchestrator roles by session model: ${roles}`,
+      `- Escalation: ${esc.at_turn_start} ${handUpText(policy, prof, pre)} ${esc.climb_rule} ${esc.unchecked_review_rule} ${esc.risky_rule} Handoffs: ${o.handoff.rule}`,
+      `- Context: worker autoCompactWindow caps ${caps}; digester shards <=${Math.round(ctx.digest_shard_max_tokens / 1000)}K tokens of source. Main session: ${ctx.main_session_command}. ${ctx.milestone_handoff_rule} Compaction is lossy, so scope tasks to finish before it fires.`,
+      `- Profile economics: ${profLine}`,
+      `- Provability: ${provLine}`,
+      `- Where each kind of work starts (${prof} plan). The first pair is the start, a pair in parentheses is the start when a cheap check exists, and pairs after 'then' are climb steps: ${ladders}. Priority: ${priority.join(", ")}. Unsure: ${LP(unsure)}. Excluded from coding ladders: ${policy.excluded_coding_efforts.join(", ")} (reserve strictly for explicit user math/science ceilings).`,
+      `- These questions place a task. Can the result be checked cheaply (tests, command, fact lookup)? Start on the pair in parentheses and climb on failure. ${rules.join(" ")} What does a mistake cost? Security, auth, secrets, payments, destructive migrations, live prod, legal or medical stakes make the task risky (plan first, never lower than ${LP(risky)}).`,
+      `- Subagents: single-loop first for <=1-context and <40 LOC work; shard >1-context corpora flat to digester, never Haiku. Pass a named subagent_type when routing model or effort; leaving it out starts a general-purpose agent, and a fork (subagent_type "fork") always runs on this model, so never give a fork a model or effort. ${agents}.`,
+      `- Five playbooks: ${pipes}. Written-spec handoff: stepping down a model tier drops preserved thinking and the prompt cache, so always hand over a self-contained written spec (goals, invariants, file contracts, verification commands).`,
+      "- Spawn table (PreToolUse guard on Agent|Task, by agent, model and effort only): Haiku only on locator and runner (never digestion, research, coding, debug or review, never >100K context, 5x cliff); never Opus low outside checkable_escalation pass-1 (escalation_pass1=true); never Fable max or Sonnet max on coding; never Haiku low; never a model or effort on a fork. Built-in and third-party agents spawned without a model pass. Use 64K-128K max_tokens on Opus/Fable, never 16K.",
+      "- Advisory: open with '⚙ Better on <model> · <effort>: <reason>' only when this session is mismatched and you are not delegating; say nothing when it fits; add one short summary line after delegating.",
+      `- Safety fallbacks: both ${lab("opus")} and ${lab("fable")} run cyber/bio/RSI safety classifiers (cyber -> ${pretty(ofb.cyber)}, bio/RSI -> ${pretty(ofb.bio)}; Shade IPI ${ffb.shade_coding_ipi_fallback_pct}% Fable / ${ofb.shade_coding_ipi_fallback_pct}% Opus fallback hazard -> advise /config ask-each-time; vetted orgs use claude-mythos-5-2); ${lab("sonnet")} -> ${pretty(models.sonnet.safety_fallback && models.sonnet.safety_fallback.cyber) || "Sonnet 5"} cyber/RSI, bio refusal; ${lab("haiku")} -> refusal.`,
+      `- Pricing ($/MTok in/out): ${econ}.`,
+      `- Controls: /effort or one-turn ultrathink (xhigh; not ultracode) keeps the prompt cache; avoid mid-session /model (+42% cache-bust tax); keep 5m subagentPromptCacheTtl on fast workers. ${o.advisor_fallback_note} '${off}' turns routing off for one prompt; '${on}' turns on active selective orchestration, and '${on}' followed by the word low limits subagents to <=100K mechanical locator/runner calls.`,
+    ];
+    cards[prof] = lines.map(l => l.replace(/\[/g, "(").replace(/\]/g, ")"));
+  }
+  return cards;
 }
 
 // ============================================================================
@@ -2119,7 +2286,7 @@ function buildAgentMd(inputs, agentName) {
   // Role-specific operational header & guidance
   if (agentName === "architect") {
     body.push(
-      `You are the read-only systems architect and unblocking specialist ("Brad" / unprovable judgment). Never edit files.`
+      `You are the read-only systems architect and unblocking specialist for unprovable judgment. Never edit files.`
     );
     body.push("");
     body.push(
@@ -2130,7 +2297,7 @@ function buildAgentMd(inputs, agentName) {
     );
   } else if (agentName === "implementer") {
     body.push(
-      `You are the deep engineering builder ("Allen" / meticulous, verifiable, hill-climbable execution).`
+      `You are the deep engineering builder for meticulous, verifiable, hill-climbable execution.`
     );
     body.push("");
     body.push(
@@ -2279,10 +2446,10 @@ function buildStandaloneSkillMd(inputs, csvSummary) {
     "- **Claude Code (Active Orchestration):** Use typed non-fork subagents `Agent(subagent_type=\"model-router:<role>\", model=\"<alias>\", effort=\"<level>\")`, `/effort`, `ultrathink`, `/model`, and `/advisor`. Delegate distinct subtasks via isolated non-fork subagents instead of switching the main session model mid-conversation.",
     "- **`claude.ai` Web & Desktop Chat (Advisory + Written-Spec Handoff):** Chat has NO `Agent` tool, NO subagent hooks, and NO `/model` or `/effort` slash commands. NEVER tell a Chat user to run `/model`, `/effort`, or spawn subagents. Instead, when mismatched, open with one line `⚙ Better on <model> · <effort>: <reason>` pointing to the **UI model/effort picker**, and for multi-phase specs or unblocking, emit a self-contained written spec/diagnosis block to paste into a fresh Opus/Fable chat.",
     "",
-    "## 1. Theo's Opus-vs-Fable Provability Rule",
+    "## 1. Opus-vs-Fable Provability Rule",
     "",
-    `- **${mO.label} ("teacher's pet" / "Allen"):** Daily-driver workhorse for provable, verifiable, hill-climbable engineering (implementing from specs, multi-file refactors, test harnesses, security/code audits) with **~${headroom}x Claude Max subscription headroom** over Fable (${sub.fable_weekly_cap_pct}% weekly cap).`,
-    `- **${mF.label} ("smart kid in the back row" / "Brad"):** Escalation specialist for unprovable architectural judgment, creative/UI taste & genuinely distinct design options, structural blind-spot audits (T3 Code 150x wire-data fix; paddo.dev 4/4 vs 1/4), and breaking stuck Opus nitpick loops ("gaslighting itself").`,
+    `- **${mO.label}:** Daily-driver workhorse for provable, verifiable, hill-climbable engineering (implementing from specs, multi-file refactors, test harnesses, security/code audits) with **~${headroom}x Claude Max subscription headroom** over Fable (${sub.fable_weekly_cap_pct}% weekly cap).`,
+    `- **${mF.label}:** Escalation specialist for unprovable architectural judgment, creative/UI taste & genuinely distinct design options, structural blind-spot audits (paddo.dev 4/4 vs 1/4 hidden-bug reviews), and breaking stuck Opus nitpick loops ("gaslighting itself").`,
     `- **Single-question test:** *"Can the result be verified and hill-climbed toward a clear target?"* Yes -> **${mO.label}** (\`high\`/\`medium\`). No -> **${mF.label}** (\`medium\`/\`high\`).`,
     "",
     "## 2. 12-Class Routing Table (Max Default + Profile Deltas)",
@@ -2295,7 +2462,7 @@ function buildStandaloneSkillMd(inputs, csvSummary) {
     "",
     `- **Eliminate Haiku digestion failure:** Keep \`<=1\`-context comprehension, research, and small single-module builds (\`<${sbRule.max_code_lines} LOC\`) in the main Opus/Fable session (zero subagents — avoids \`+62%\` / \`2.8x\` small-task subagent overhead tax). For \`>1\`-context corpora (\`>200K-1M+\`), shard flat in parallel to **\`digester\`** (\`${pairLabel(inputs, [dig.model, dig.effort])}\`, 0.831 F1 @ -31% cost vs Haiku 0.677 F1). ${haikuRolesBoundary}`,
     `- **7 roles (\`model-router:*\`):** ${roleSummaries}.`,
-    "- **Non-fork rule (Claude Code):** Always pass an explicit non-fork `subagent_type` when setting `model` or `effort` (omitting `subagent_type` runs fork mode and silently ignores overrides).",
+    "- **Named-subagent rule (Claude Code):** Pass a named `subagent_type` (for example `model-router:implementer`) when setting `model` or `effort`. Leaving it out starts a fresh general-purpose agent; `subagent_type: \"fork\"` copies the conversation and always runs on the parent model, so a fork ignores `model` and `effort`.",
     "",
     "## 4. Five Multi-Phase Playbooks & Written-Spec Handoff",
     "",
@@ -2607,7 +2774,7 @@ function buildReferencePlatformGuide(inputs) {
     "",
     "## 2. Claude Code Subagent & Hook Invariants",
     "",
-    `- **Non-fork precedence (CC v2.1.292+ / v2.1.302+ / v2.1.318+):** Always pass an explicit non-fork \`subagent_type\` whenever routing \`model\` or \`effort\`. Omitting \`subagent_type\` defaults to fork mode and silently ignores overrides. Note built-in \`Explore\` may step down models — prefer explicit \`model-router:locator\` (\`${pairShort([loc.model, loc.effort])} <=${hThreshK}K\`) or \`model-router:digester\` (\`${pairShort([dig.model, dig.effort])} >1 ctx\`).`,
+    `- **Named-subagent precedence (CC v2.1.292+):** Pass a named \`subagent_type\` whenever routing \`model\` or \`effort\`. Omitting \`subagent_type\` starts a fresh general-purpose agent (overrides honored); only \`subagent_type: \"fork\"\` inherits the parent model and ignores overrides. Subagents can nest up to ${ca.max_nesting_depth} layers unless their \`tools\` omit \`Agent\` (all 7 plugin agents do). Note built-in \`Explore\` may step down models — prefer explicit \`model-router:locator\` (\`${pairShort([loc.model, loc.effort])} <=${hThreshK}K\`) or \`model-router:digester\` (\`${pairShort([dig.model, dig.effort])} >1 ctx\`).`,
     `- **Subagent limits:** Max nesting depth **${ca.max_nesting_depth}** layers; max **${ca.max_concurrent_subagents}** concurrent subagents; strict **${ca.frontmatter_case}** frontmatter keys; Haiku subagents require \`autoCompactWindow >= ${ca.min_auto_compact_window}\`; read-only agents must declare both explicit \`tools\` and \`disallowedTools\`.`,
     `- **Hook Matcher Boundary (\`PreToolUse\` === \`"${ch.pre_tool_use_matcher}"\`):** ${ch.why}`,
     `- **Synced-skill security stripping (CC v2.1.273+):** Synced skills strip 11 Claude Code extension fields (including \`hooks\`, \`mcpServers\`, \`permissionMode\`, \`model\`, \`effort\`), which is why standalone \`skill/model-router/SKILL.md\` stays strictly within the 6-key open spec.`,
@@ -2683,39 +2850,72 @@ function buildPluginAutoSkillMd(inputs) {
     return `- \`model-router:${aName}\` (${tags.join(", ")}): ${tail}`;
   });
 
+  const orch = inputs.orchestrator;
+  const esc = orch.escalation;
+  const ctx = inputs.context;
+  const roleBullets = EXPECTED_MODELS.map((mKey) => {
+    const r = orch.roles[mKey];
+    const pbs = r.playbooks.length ? ` Playbooks: ${r.playbooks.map((pb) => `\`${pb}\``).join(", ")}.` : "";
+    return `- **${inputs.models[mKey].label} session:** ${r.role}${pbs}`;
+  });
+  const capGroups = new Map();
+  for (const aName of EXPECTED_AGENTS) {
+    const w = inputs.agents[aName].autoCompactWindow;
+    if (!capGroups.has(w)) capGroups.set(w, []);
+    capGroups.get(w).push(`\`${aName}\``);
+  }
+  const capText = [...capGroups.entries()]
+    .sort((a, b) => b[0] - a[0])
+    .map(([w, names]) => `${names.join("/")} ${Math.round(w / 1000)}K`)
+    .join(", ");
+
   const lines = [
     `# model-router (Claude Code Plugin v${inputs.version})`,
     "",
-    "Actively route every task to the optimal `(model, effort, subagent)` using multi-source benchmarks, Theo's Opus-vs-Fable provability axis, and 5 multi-phase playbooks.",
+    "Route every task to the right `(model, effort, subagent)`. You classify the task from the table below; the hooks only track the session model, flag risky prompts, and enforce the spawn table.",
     "",
-    "## 1. Active Non-Fork Orchestration & Provability Rule",
+    "## 1. Your Orchestrator Role (by session model)",
     "",
-    '- **Non-fork delegation:** Call `Agent(subagent_type="model-router:<role>", model="<alias>", effort="<level>")`. NEVER omit `subagent_type` when passing `model` or `effort` (fork mode inherits parent and silently ignores overrides).',
-    `- **${mO.label} ("teacher's pet" / "Allen"):** Daily-driver workhorse for provable, verifiable, hill-climbable engineering (implementing specs, multi-file builds, test harnesses, security/code audits) with **~${headroom}x Max subscription headroom** over Fable.`,
-    `- **${mF.label} ("smart kid in the back row" / "Brad"):** Escalation specialist for unprovable architectural judgment, creative/UI taste & genuinely distinct options, structural blind-spot audits (T3 Code 150x fix; paddo.dev 4/4 vs 1/4), and breaking stuck Opus nitpick loops.`,
-    `- **Single-loop first:** Keep \`<=1\`-context tasks and \`<${sbRule.max_code_lines} LOC\` single-module work in the main Opus/Fable session (avoid \`+62%\` / \`2.8x\` small-task subagent overhead tax).`,
+    ...roleBullets,
+    `- **Escalation:** ${esc.at_turn_start} ${esc.climb_rule} ${esc.unchecked_review_rule} ${esc.risky_rule.replace("stop and ask the user before acting", "plan first and **ask before acting**")}`,
+    `- ${handUpText(inputs, "max", "model-router:").replace(/^Hand-up targets/, "**Hand-up targets**")}`,
+    `- **Handoffs:** ${orch.handoff.rule} Example path: \`${orch.handoff.file_hint}\`.`,
     "",
-    "## 2. 12-Class Routing Table (Max Default + Profile Deltas)",
+    "## 2. Context Budgets & Compaction",
+    "",
+    `- **Worker caps (\`autoCompactWindow\`):** ${capText}. Shard digestion at <=${Math.round(ctx.digest_shard_max_tokens / 1000)}K tokens of source per \`digester\` so no shard compacts mid-read.`,
+    `- **Main session:** \`${ctx.main_session_command}\` keeps your own context under ${Math.round(ctx.main_session_window / 1000)}K (the default compacts near the model's ~1M limit).`,
+    `- **Long builds:** ${ctx.milestone_handoff_rule}`,
+    `- **Why:** ${ctx.compaction_note}`,
+    "",
+    "## 3. Delegation & Provability",
+    "",
+    '- **Named subagents:** Call `Agent(subagent_type="model-router:<role>", model="<alias>", effort="<level>")`. Leaving out `subagent_type` starts a fresh general-purpose agent; `subagent_type: "fork"` copies this conversation and always runs on this model, so never pass `model` or `effort` with a fork. Plugin agents cannot spawn agents of their own (no `Agent` tool), so orchestration stays flat.',
+    `- **${mO.label}:** Daily-driver workhorse for provable, verifiable, hill-climbable engineering (implementing specs, multi-file builds, test harnesses, security/code audits) with **~${headroom}x Max subscription headroom** over Fable.`,
+    `- **${mF.label}:** Escalation specialist for unprovable architectural judgment, creative/UI taste & genuinely distinct options, structural blind-spot audits (paddo.dev 4/4 vs 1/4 hidden-bug reviews), and breaking stuck Opus nitpick loops.`,
+    `- **Single-loop first:** Keep \`<=1\`-context tasks and \`<${sbRule.max_code_lines} LOC\` single-module work in the main session (avoid \`+62%\` / \`2.8x\` small-task subagent overhead tax).`,
+    "",
+    "## 4. 12-Class Routing Table (Max Default + Profile Deltas)",
     "",
     ...buildCompactClassTableLines(inputs),
     "",
-    `- **Override rules:** \`small_bug\` (\`<${sbRule.max_code_lines} LOC\` with code in prompt + clear check) -> \`${sbRule.as}\` (\`${pairShort(inputs.classes[sbRule.as].start.max)}\`). \`named_effort\` wins except \`${neRule.floor_class} >= ${pairShort(inputs.classes[neRule.floor_class].start.max)}\` and coding never defaults to \`${inputs.excluded_coding_efforts.join("/")}\`. \`unblock_escalation\` triggers \`unblock_loop\` after ${ubRule.max_failed_attempts} failed Opus attempts. \`cache_preservation\`: prefer \`/effort\` or non-fork subagent over mid-session \`/model\`. Use \`/model-router:route <task>\` for full 4-profile ladders.`,
+    `- **Override rules:** \`small_bug\` (\`<${sbRule.max_code_lines} LOC\` with code in prompt + clear check) -> \`${sbRule.as}\` (\`${pairShort(inputs.classes[sbRule.as].start.max)}\`). \`named_effort\` wins except \`${neRule.floor_class} >= ${pairShort(inputs.classes[neRule.floor_class].start.max)}\` and coding never defaults to \`${inputs.excluded_coding_efforts.join("/")}\`. \`unblock_escalation\` triggers \`unblock_loop\` after ${ubRule.max_failed_attempts} failed Opus attempts. \`cache_preservation\`: prefer \`/effort\` or a named subagent over mid-session \`/model\`. Use \`/model-router:route <task>\` for full 4-profile ladders.`,
     "",
-    "## 3. Seven Specialized Subagents (`model-router:*`)",
+    "## 5. Seven Specialized Subagents (`model-router:*`)",
     "",
     ...agentBullets,
     "",
-    "## 4. Five Multi-Phase Playbooks & Written-Spec Hygiene",
+    "## 6. Five Multi-Phase Playbooks & Written-Spec Hygiene",
     "",
     ...buildPlaybookSummaryLines(inputs, { boldNames: true }),
     "- **Written-Spec Handoff:** Stepping down model tiers (`Fable -> Opus/Sonnet`) silently drops preserved thinking blocks and `/model` resets cache — always emit a self-contained written specification (goals, invariants, file contracts, exact verification commands).",
     "",
-    "## 5. Effort Anti-Patterns, Safety Fallbacks & Cache Controls",
+    "## 7. Spawn Table, Safety Fallbacks & Cache Controls",
     "",
-    `- **Hard bans (enforced by \`PreToolUse\` on \`${inputs.constraints.claude_code_hooks.pre_tool_use_matcher}\`):** NEVER \`Opus · low\` outside \`checkable_escalation\` pass-1; NEVER \`Fable · max\` on coding (regresses 58.5 -> 55.7 @ $44.22); NEVER \`Sonnet · max\` (193k-285k token bloat); NEVER \`Haiku · low\` on multi-step tool loops; NEVER Haiku on digestion/research/coding/debug/review or \`>${hThreshK}K\` context (${hCliff.multiplier}x price cliff); NEVER \`max_tokens=16K\` on Opus/Fable (use \`64K-128K\`).`,
+    `- **Spawn table (enforced by \`PreToolUse\` on \`${inputs.constraints.claude_code_hooks.pre_tool_use_matcher}\`, by agent/model/effort only):** Haiku only on \`locator\` and \`runner\` (never digestion/research/coding/debug/review, never \`>${hThreshK}K\` context, ${hCliff.multiplier}x price cliff); NEVER \`Opus · low\` outside \`checkable_escalation\` pass-1 (\`escalation_pass1=true\`); NEVER \`Fable · max\` on coding (regresses 58.5 -> 55.7 @ $44.22); NEVER \`Sonnet · max\` (193k-285k token bloat); NEVER \`Haiku · low\`; never \`model\`/\`effort\` on a fork. Built-in and third-party agents spawned without a model pass. Use \`64K-128K\` max_tokens on Opus/Fable, never 16K.`,
     `- **Risky Pause-Guard:** On \`risky\` work (security/auth/secrets/payments/destructive migrations/live prod/legal/medical), never drop below \`${pairLabel(inputs, inputs.classes.risky.start.max)}\`, plan first, and **if running on Haiku or Sonnet, ask before acting**.`,
     `- **4-Model Safety Fallbacks:** BOTH \`${mO.label}\` and \`${mF.label}\` run cyber/bio/RSI safety classifiers (\`${cyberFb}\` cyber / \`${bioFb}\` bio; Shade IPI ${mF.safety_fallback.shade_coding_ipi_fallback_pct}% Fable / ${mO.safety_fallback.shade_coding_ipi_fallback_pct}% Opus -> advise \`/config\` ask-each-time; vetted orgs use \`claude-mythos-5-2\`). \`${mS.label}\` -> \`${sonnetCyberFb}\` (cyber/RSI) / refusal (bio). \`${mH.label}\` -> refusal.`,
-    `- **Cache & Controls:** \`/effort\` or one-turn \`ultrathink\` (\`xhigh\`; NOT \`ultracode\`) keeps prompt cache; avoid mid-session \`/model\` (+42% cache-bust tax); keep 5m \`subagentPromptCacheTtl\` on fast workers; \`/advisor fable\` is emergency-only after Fable's ${sub.fable_weekly_cap_pct}% Max cap hits 100%; \`${inputs.orchestrator.keyword_off}\` disables routing for a turn; \`${inputs.orchestrator.keyword_on}\` enables active selective orchestration. Open with \`⚙ Better on <model> · <effort>: <reason>\` only when mismatched and not delegating; append one concise summary line after delegating.`,
+    `- **Cache & Controls:** \`/effort\` or one-turn \`ultrathink\` (\`xhigh\`; NOT \`ultracode\`) keeps prompt cache; avoid mid-session \`/model\` (+42% cache-bust tax); keep 5m \`subagentPromptCacheTtl\` on fast workers. ${orch.advisor_fallback_note} \`${orch.keyword_off}\` disables routing for a turn; \`${orch.keyword_on}\` enables active selective orchestration. Open with \`⚙ Better on <model> · <effort>: <reason>\` only when mismatched and not delegating; append one concise summary line after delegating.`,
     "",
   ];
 
@@ -2808,7 +3008,7 @@ function buildPluginReadme(inputs, csvSummary) {
   const lines = [
     `# model-router (Claude Code plugin v${inputs.version})`,
     "",
-    `Evidence-driven, phase-aware model, effort, and subagent router for Claude Code grounded in ${csvSummary.total_rows} verified multi-source benchmark rows (${csvSummary.sources_in_csv} CSV / ${csvSummary.sources_registered} registered sources, ${csvSummary.non_vendor_pct}% non-vendor). Embeds Theo's Opus-vs-Fable provability axis, single-loop-first selective orchestration, 12 task classes, 5 multi-phase playbooks, and 4 billing profiles (\`max\`, \`api\`, \`pro\`, \`lean\`).`,
+    `Evidence-driven, phase-aware model, effort, and subagent router for Claude Code grounded in ${csvSummary.total_rows} verified multi-source benchmark rows (${csvSummary.sources_in_csv} CSV / ${csvSummary.sources_registered} registered sources, ${csvSummary.non_vendor_pct}% non-vendor). Embeds the Opus-vs-Fable provability axis, single-loop-first selective orchestration, 12 task classes, 5 multi-phase playbooks, and 4 billing profiles (\`max\`, \`api\`, \`pro\`, \`lean\`).`,
     "",
     "## 7 Specialized CamelCase Subagents (`agents/`)",
     "",
@@ -2895,7 +3095,7 @@ function buildChatInstructions(inputs) {
   const text = [
     `Route each prompt via model-router v${inputs.version} (Max default).`,
     `If the active model or effort does not fit, open with "⚙ Better on <model> · <effort>: <reason>" pointing to the UI model and effort picker, then answer; stay silent when it fits.`,
-    `Theo rule: ${opusLbl} (high/medium) handles provable, verifiable engineering (~${headroom}x Max headroom); ${fableLbl} (medium/high, never max) handles unprovable architecture, taste, blind-spot audits, and unblocking Opus loops.`,
+    `Provability rule: ${opusLbl} (high/medium) handles provable, verifiable engineering (~${headroom}x Max headroom); ${fableLbl} (medium/high, never max) handles unprovable architecture, taste, blind-spot audits, and unblocking Opus loops.`,
     `Max starts: ${quickStr}; ${lookupStr}; ${writeStr}; ${editStr}; ${midStr}; ${archStr}; ${riskyStr}; ${reviewStr}; ${unsureStr}.`,
     `Overrides: <${locCap} LOC bug w/ code+check -> ${pairShort(inputs.classes[inputs.rules.small_bug.as].start.max)}; named effort wins except risky >= ${pairShort(cRisky.start.max)} and no coding ${inputs.excluded_coding_efforts.join("/")}.`,
     `Risky pause-guard: on Haiku or Sonnet for risky work, ask before acting; both ${opusLbl} and ${fableLbl} run cyber/bio classifiers (${cyberFb}/${bioFb} fallback).`,
@@ -2990,7 +3190,7 @@ function buildChatClaudeMd(inputs) {
     `- **Placement (Max; \`/model-router:route\`):** ${opusLbl} = provable/verifiable (~${headroom}x Max headroom); ${fableLbl} = unprovable judgment, taste, blind-spot audits, unblocking loops. Starts: ${quickStr}; ${lookupStr}; ${writeStr}; ${editStr}; ${midStr}; ${archStr}; ${riskyStr}; ${reviewStr}; ${unsureStr}. Small bug (<${locCap} LOC w/ code+check) -> ${pairShort(inputs.classes[inputs.rules.small_bug.as].start.max)}; named effort wins except risky >= ${pairShort(cRisky.start.max)} and no coding \`${inputs.excluded_coding_efforts.join("/")}\`.`,
     `- **Advisory & Safety:** Open \`⚙ Better on <model> · <effort>: <reason>\` only when mismatched & not delegating. On Haiku/Sonnet for risky work, **ask before acting**. Both ${opusLbl} & ${fableLbl} run cyber/bio fallbacks (${cyberFb}/${bioFb}; set \`/config\` to ask).`,
     `- **Single-Loop First & 7 Subagents:** Keep \`<=1\`-ctx/\`<${locCap} LOC\` in main Opus/Fable. Non-fork \`Agent(subagent_type, model, effort)\` ONLY: ${agentParts.join(", ")}.`,
-    `- **Playbooks & Bans:** \`spec_then_build\` (written spec on step-down), \`unblock_loop\` (${ubTries} failed tries), \`multi_window_digest\` (>1 ctx), \`scoped_build\`, \`checkable_escalation\` (\`escalation_pass1=true\`). NEVER Haiku for digestion/research/coding/debug/review; NEVER \`Opus · low\` unverified, \`Fable · max\`, \`Sonnet · max\`, \`Haiku · low\` multi-step, or fork routing.`,
+    `- **Playbooks & Bans:** \`spec_then_build\` (written spec on step-down), \`unblock_loop\` (${ubTries} failed tries), \`multi_window_digest\` (>1 ctx), \`scoped_build\`, \`checkable_escalation\` (\`escalation_pass1=true\`). NEVER Haiku for digestion/research/coding/debug/review; NEVER \`Opus · low\` unverified, \`Fable · max\`, \`Sonnet · max\`, \`Haiku · low\`, or model/effort on a fork.`,
     `- **Cache & Controls:** Prefer \`/effort\` or \`ultrathink\` over \`/model\` (+42% cache-bust); \`/advisor fable\` emergency-only after ${sub.fable_weekly_cap_pct}% cap; \`${inputs.orchestrator.keyword_off}\` off; \`${inputs.orchestrator.keyword_on}\` on.`,
     "",
   ];
@@ -3427,11 +3627,11 @@ function runGeneratedChecks(inputs, policyObj, outputs, csvSummary) {
 
   // 7. Policy.json integrity (including CSV provenance digest & canonical risky safety floor)
   check(policyObj.schema_version === 3, "policy.json schema_version must be 3");
-  check(policyObj.version === "1.0.0", 'policy.json version must be "1.0.0"');
+  check(policyObj.version === "1.1.0", 'policy.json version must be "1.1.0"');
   check(policyObj.default_profile === "max", 'policy.json default_profile must be "max"');
   check(policyObj.classes.debug.delegate === null && policyObj.classes.debug.verify_delegate === "runner", "policy.json debug delegate/verify_delegate mismatch");
   check(Object.keys(policyObj.trust_weights || {}).length === 5, "policy.json missing 5 trust_weights");
-  check(Boolean(policyObj.guard_rules && policyObj.guard_rules.haiku_semantic_ban && policyObj.guard_rules.fable_policy), "policy.json missing complete guard_rules");
+  check(Boolean(policyObj.guard_rules && policyObj.guard_rules.haiku_mechanical_only && policyObj.guard_rules.fable_policy && policyObj.guard_rules.fork_override), "policy.json missing complete guard_rules");
   check(
     /^[0-9a-f]{64}$/.test(String(policyObj.evidence_summary?.points_csv_sha256 || "")),
     "policy.json missing valid 64-hex evidence_summary.points_csv_sha256"
@@ -3880,6 +4080,7 @@ function main() {
 
   // Generate ALL M2-owned outputs strictly in memory
   const policyObj = buildPolicyJson(inputs, csvRes.summary, csvRes.bySourceBench, sourcesRes.registry);
+  policyObj.cards = buildSessionCards(policyObj);
   const outputs = new Map();
 
   outputs.set(path.join(PLUGIN_DIR, "scripts", "policy.json"), formatCompactPolicyJson(policyObj));

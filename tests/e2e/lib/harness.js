@@ -631,49 +631,49 @@ function normalizeClassification(obj, policyOpt) {
   for (const key of CLASSIFY_REQUIRED_KEYS) {
     assert(
       Object.prototype.hasOwnProperty.call(obj, key),
-      `--classify JSON missing required v3 key "${key}" (keys present: ${Object.keys(obj).join(", ")})`
+      `class row JSON missing required v3 key "${key}" (keys present: ${Object.keys(obj).join(", ")})`
     );
   }
   assert(
     typeof obj.risky === "boolean" || obj.risky === 0 || obj.risky === 1,
-    `--classify risky must be boolean or 0/1 (got ${fmt(obj.risky)})`
+    `class row risky must be boolean or 0/1 (got ${fmt(obj.risky)})`
   );
   assert(
     typeof obj.review === "boolean" || obj.review === 0 || obj.review === 1,
-    `--classify review must be boolean or 0/1 (got ${fmt(obj.review)})`
+    `class row review must be boolean or 0/1 (got ${fmt(obj.review)})`
   );
-  assert(typeof obj.reason === "string" && obj.reason.trim().length > 0, "--classify reason must be non-empty string");
-  assert(Array.isArray(obj.escalation), "--classify escalation must be an array");
-  assert(Array.isArray(obj.anti_patterns), "--classify anti_patterns must be an array");
+  assert(typeof obj.reason === "string" && obj.reason.trim().length > 0, "class row reason must be non-empty string");
+  assert(Array.isArray(obj.escalation), "class row escalation must be an array");
+  assert(Array.isArray(obj.anti_patterns), "class row anti_patterns must be an array");
   assert(
     ["low", "medium", "high"].includes(obj.confidence),
-    `--classify confidence invalid: ${fmt(obj.confidence)}`
+    `class row confidence invalid: ${fmt(obj.confidence)}`
   );
   assert(
     ["provable", "judgment", "mechanical"].includes(obj.temperament),
-    `--classify temperament invalid: ${fmt(obj.temperament)}`
+    `class row temperament invalid: ${fmt(obj.temperament)}`
   );
-  assert(VALID_MODELS.has(obj.model), `--classify model invalid: ${fmt(obj.model)}`);
-  assert(VALID_EFFORTS.has(obj.effort), `--classify effort invalid: ${fmt(obj.effort)}`);
+  assert(VALID_MODELS.has(obj.model), `class row model invalid: ${fmt(obj.model)}`);
+  assert(VALID_EFFORTS.has(obj.effort), `class row effort invalid: ${fmt(obj.effort)}`);
 
   if (policyOpt) {
     if (policyOpt.classes) {
       assert(
         Object.prototype.hasOwnProperty.call(policyOpt.classes, obj.class),
-        `--classify class "${obj.class}" not found in policy.json.classes`
+        `class row class "${obj.class}" not found in policy.json.classes`
       );
     }
     if (obj.delegate !== null && policyOpt.agents) {
       const agentsMap = getAgentsMap(policyOpt);
       assert(
         Object.prototype.hasOwnProperty.call(agentsMap, obj.delegate),
-        `--classify delegate "${obj.delegate}" not found in policy.json.agents`
+        `class row delegate "${obj.delegate}" not found in policy.json.agents`
       );
     }
     if (obj.pipeline !== null && policyOpt.pipelines) {
       assert(
         Object.prototype.hasOwnProperty.call(policyOpt.pipelines, obj.pipeline),
-        `--classify pipeline "${obj.pipeline}" not found in policy.json.pipelines`
+        `class row pipeline "${obj.pipeline}" not found in policy.json.pipelines`
       );
     }
   }
@@ -1021,15 +1021,63 @@ function classifyPromptRaw(prompt, opts = {}) {
   return { res, json, parseError };
 }
 
-function classifyPrompt(prompt, opts = {}) {
-  const { res, json, parseError } = classifyPromptRaw(prompt, opts);
-  assertExitZero(res, `router.js --classify failed for prompt "${String(prompt).slice(0, 60)}"`);
-  if (parseError || !json || typeof json !== "object") {
-    throw new AssertionError(
-      `router.js --classify did not output valid JSON (stdout=${res.stdout.slice(0, 300)}, err=${parseError ? parseError.message : "empty"})`
-    );
+/**
+ * v1.1.0: the hook no longer classifies prompts; Claude places each task from the routing card.
+ * routeClass(cls) returns the policy row the card shows for a class Claude picked, in the old
+ * --classify shape, so tests check the policy table rather than a regex classifier.
+ * Applies profile model limits (with the fable_policy fallback) and the named-effort rule.
+ */
+function routeClass(cls, opts = {}) {
+  const policy = opts.policy || readRepoJson("plugins/model-router/scripts/policy.json");
+  const key = (policy.class_aliases && policy.class_aliases[cls]) || cls;
+  const entry = policy.classes[key];
+  assert(entry, `routeClass: unknown class "${cls}"`);
+  const prof = opts.profile && policy.profiles[opts.profile] ? opts.profile : policy.default_profile || "max";
+  const pick = (o) => (o && (o[prof] || o.max)) || null;
+  const allowed = new Set(policy.profiles[prof].models);
+  const fp = policy.guard_rules.fable_policy.profiles[prof] || {};
+  const fb = fp.fallback || { model: "opus", effort: "high" };
+  const fit = (p) => (allowed.has(p[0]) ? [p[0], p[1]] : [fb.model, fb.effort]);
+  let pair = fit(pick(entry.start));
+  let checked = fit(pick(entry.checked_start) || pair);
+  const ladder = (pick(entry.ladder) || [pair]).filter((p) => allowed.has(p[0]));
+  if (opts.effort) {
+    const r = policy.effort_ranks;
+    const keep = entry.no_step_down && r[opts.effort] < r[pair[1]];
+    if (!keep) pair = [pair[0], opts.effort];
+    checked = pair.slice();
   }
-  return json;
+  const i = ladder.findIndex((p) => p[0] === pair[0] && p[1] === pair[1]);
+  const escalation = i >= 0 ? ladder.slice(i + 1) : ladder.filter((p) => !(p[0] === pair[0] && p[1] === pair[1]));
+  return {
+    class: key,
+    confidence: "high",
+    temperament: entry.temperament,
+    model: pair[0],
+    effort: pair[1],
+    checked,
+    ladder,
+    escalation,
+    delegate: entry.delegate === undefined ? null : entry.delegate,
+    verify_delegate: entry.verify_delegate === undefined ? null : entry.verify_delegate,
+    pipeline: entry.pipeline === undefined ? null : entry.pipeline,
+    risky: key === "risky",
+    review: key === "review",
+    plan_first: Boolean(entry.plan_first),
+    no_step_down: Boolean(entry.no_step_down),
+    reason: entry.reason || key,
+    anti_patterns: (policy.anti_patterns || [])
+      .filter((ap) => ap && ap.match && Array.isArray(ap.match.classes) && ap.match.classes.includes(key))
+      .map((ap) => ap.id),
+    profile: prof,
+  };
+}
+
+/** Risk tripwire verdict from router.js --risk (the hook's only prompt reading). */
+function riskCheck(prompt, opts = {}) {
+  const res = runCli(opts.routerPath || ROUTER_SCRIPT, ["--risk", String(prompt)], { cwd: REPO_ROOT, env: opts.env || {} });
+  assertExitZero(res, `router.js --risk failed for "${String(prompt).slice(0, 60)}"`);
+  return JSON.parse(res.stdout);
 }
 
 function getRoutingCard(opts = {}) {
@@ -1409,7 +1457,8 @@ module.exports = {
   runNode,
   runCli,
   classifyPromptRaw,
-  classifyPrompt,
+  routeClass,
+  riskCheck,
   getRoutingCard,
   runHook,
   createHookSession,

@@ -1,6 +1,6 @@
 {
   "schema_version": 3,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "default_profile": "max",
   "trust_weights": {
     "independent": 1.0,
@@ -102,7 +102,7 @@
       "default_effort_cc": "medium",
       "default_effort_api": "medium",
       "median_tps": 112,
-      "temperament": "Provable workhorse (Theo: 'teacher's pet' / 'Allen'). Meticulous, thorough, high execution reliability (#2 LMArena Bash Reliability & Tool Efficiency beating Fable), excels at verifiable/hill-climbable engineering, building from Fable specs, test harnesses, security/code audits, and delivers ~4x Max subscription headroom over Fable.",
+      "temperament": "Provable workhorse. Meticulous, thorough, high execution reliability (#2 LMArena Bash Reliability & Tool Efficiency beating Fable), excels at verifiable/hill-climbable engineering, building from Fable specs, test harnesses, security/code audits, and delivers ~4x Max subscription headroom over Fable.",
       "safety_fallback": {
         "cyber": "claude-opus-4-8",
         "bio": "claude-opus-5",
@@ -134,7 +134,7 @@
       "default_effort_cc": "medium",
       "default_effort_api": "high",
       "median_tps": 112,
-      "temperament": "Judgment specialist (Theo: 'smart kid in the back row' / 'Brad'). Unmatched on unprovable architectural judgment, creative taste (#1 Design Arena, #1 LMArena Task Outcome/Steerability/Praise), structural blind-spot auditing (T3 Code 150x fix; paddo.dev 4/4 vs 1/4), and breaking Opus nitpick loops. Capped at 50% of Max/Ultra weekly quota (~4x faster drain than Opus).",
+      "temperament": "Judgment specialist. Unmatched on unprovable architectural judgment, creative taste (#1 Design Arena, #1 LMArena Task Outcome/Steerability/Praise), structural blind-spot auditing (paddo.dev 4/4 vs 1/4 hidden-bug reviews, 6/8 coding runs), and breaking Opus nitpick loops. Capped at 50% of Max/Ultra weekly quota (~4x faster drain than Opus).",
       "safety_fallback": {
         "cyber": "claude-opus-4-8",
         "bio": "claude-opus-5",
@@ -195,8 +195,7 @@
         "aa-claude-code: AA Claude Code Agent Index",
         "anthropic-fable-5-2: FrontierCode 2.0",
         "livebench-2: LiveBench 2.0 Overall",
-        "arc-agi: ARC-AGI-3 (Std Harness)",
-        "theo-nov13-framework: Effort Policy"
+        "arc-agi: ARC-AGI-3 (Std Harness)"
       ],
       "redirect": {
         "model": "fable",
@@ -324,10 +323,10 @@
       "match": {
         "tool": ["Agent", "Task"],
         "has_model_or_effort_override": true,
-        "missing_subagent_type": true
+        "subagent_type": "fork"
       },
       "exception": null,
-      "reason": "In Claude Code v2.1.302+, calling Agent/Task without explicit non-fork subagent_type defaults to fork mode, which silently ignores model and effort parameters and inherits parent model/effort.",
+      "reason": "A fork (subagent_type \"fork\") inherits the parent's full conversation and always runs on the parent's model, so a model or effort override on a fork is ignored. Omitting subagent_type does not fork: it starts a fresh general-purpose agent, which honors model and effort.",
       "evidence": [
         "anthropic-cc-docs: Subagents",
         "donimas-ai-routing: Live CC Precedence Probes"
@@ -455,7 +454,7 @@
       "api_equiv_per_sub_dollar_per_week": "11.4-12.8",
       "fable_weekly_cap_pct": 50,
       "opus_vs_fable_max_headroom_ratio": 4.0,
-      "evidence_note": "Theo (~$14K/mo Opus vs ~$3K/mo Fable on $200 plan), paddo.dev (3.5x-5x faster Fable weekly drain), 1xy74hy (4.2x-7x Pro trial drain), 1xjiwiq (~$2.3K/wk Ultra Opus vs ~$470-$650/wk Fable), and Anthropic's what-a-task-costs-on-opus-5-5 confirming the extra 60% API cache-read cut did NOT pass through to subscription meters. Furthermore, /advisor fable currently does not increment Fable's 50% meter (paddo.dev / 1xvnq0t) — useful ONLY as an emergency fallback after Fable hits 100% cap, because every advisor call bills full uncached transcript tokens to the all-models weekly pool."
+      "evidence_note": "paddo.dev (3.5x-5x faster Fable weekly drain), 1xy74hy (4.2x-7x Pro trial drain), 1xjiwiq (~$2.3K/wk Ultra Opus vs ~$470-$650/wk Fable), and Anthropic's what-a-task-costs-on-opus-5-5 confirming the extra 60% API cache-read cut did NOT pass through to subscription meters. Furthermore, /advisor fable currently does not increment Fable's 50% meter (paddo.dev / 1xvnq0t) — useful ONLY as an emergency fallback after Fable hits 100% cap, because every advisor call bills full uncached transcript tokens to the all-models weekly pool."
     }
   },
   "profiles": {
@@ -660,7 +659,7 @@
       "temperament": "provable",
       "task": "Multi-file feature implementation, building to a written specification, complex refactoring, visual/frontend SWE, or test/repro harness construction",
       "help": "multi-file feature build, implementing from a spec, complex refactor, or test harness",
-      "reason": "Theo's provable workhorse ('Allen') + #1 OpenRouter developer spend across software.implementation (21.5%) & refactoring (27.7%), #1 LiveBench 2.0 Coding (87.1% beating Fable 79.2%), #1 Vals SWE-bench Multimodal (70.21%), #2 LMArena Bash Reliability & Tool Efficiency, and CursorBench 4.0 Opus high (54.5% @ $3.87) beating Fable low/med & Sonnet max.",
+      "reason": "Provable workhorse: #1 OpenRouter developer spend across software.implementation (21.5%) & refactoring (27.7%), #1 LiveBench 2.0 Coding (87.1% beating Fable 79.2%), #1 Vals SWE-bench Multimodal (70.21%), #2 LMArena Bash Reliability & Tool Efficiency, and CursorBench 4.0 Opus high (54.5% @ $3.87) beating Fable low/med & Sonnet max.",
       "start": {
         "max": ["opus", "high"],
         "api": ["opus", "medium"],
@@ -694,8 +693,7 @@
         "ramp-swebench-v2: Ramp SWE-bench v2.0 Bash-Only (mini-swe-agent)",
         "paddo-effort-sweep: Monorepo-6-Changes (20 runs)",
         "humanlayer-slopcodebench: SlopCodeBench Core (196 ckpts)",
-        "reddit-1y5zmev: 20-Feature-SaaS-Rebuild",
-        "theo-nov13-framework: Provability Test"
+        "reddit-1y5zmev: 20-Feature-SaaS-Rebuild"
       ]
     },
     "digest": {
@@ -739,7 +737,7 @@
       "temperament": "provable",
       "task": "Unknown-root-cause debugging, multi-step failing tests, race conditions, SRE incidents, or stuck Opus nitpick/regression loops",
       "help": "investigate an unknown bug, race condition, SRE failure, or unblock a stuck fix loop",
-      "reason": "Start on Opus 5.5 high (Max/Pro/Lean; ~4x Max headroom, #2 LMArena Bash Reliability, ties Fable on TB 4.1 at 29% cost) or Fable 5.2 low (API cache-parity Pareto pick). Escalate via unblock_loop to Fable architect whenever Opus misses structural root causes (T3 Code 150x fix; paddo.dev 6/8 upstream catch vs 0/8 Opus). Haiku collapses on Vals SRE Bench (5.72% vs Opus 33.59%).",
+      "reason": "Start on Opus 5.5 high (Max/Pro/Lean; ~4x Max headroom, #2 LMArena Bash Reliability, ties Fable on TB 4.1 at 29% cost) or Fable 5.2 low (API cache-parity Pareto pick). Escalate via unblock_loop to Fable architect whenever Opus misses structural root causes (paddo.dev 6/8 upstream catch vs 0/8 Opus). Haiku collapses on Vals SRE Bench (5.72% vs Opus 33.59%).",
       "start": {
         "max": ["opus", "high"],
         "api": ["fable", "low"],
@@ -821,7 +819,7 @@
       "legacy_aliases": ["plan"],
       "task": "Foundational system architecture, greenfield/major-refactor specification design, creative/UI/product taste, or generating genuinely distinct design options",
       "help": "foundational system architecture, technical spec design, major refactor plan, or creative options",
-      "reason": "Theo's core unprovable judgment domain ('Brad'), independently triangulated across 7 benchmarks: Fable 5.2 ranks #1 on Epoch ECI (173), #1 LMArena Task Outcome (1562.9) & Steerability (+0.242), #1 Design Arena (54, Full-Stack 1471, GameDev +100 Elo), #1 Remote Labor Index (41.25% vs 21.25%), Scale HiL-Bench (+18.3 pts), WeirdML v3 (43.1% vs 31.2%), SimpleBench (94.9%), and LMCA (Fable low > Opus max). Spawns read-only architect to emit a written spec for Opus implementer.",
+      "reason": "Core unprovable judgment domain, triangulated across 7 benchmarks: Fable 5.2 ranks #1 on Epoch ECI (173), #1 LMArena Task Outcome (1562.9) & Steerability (+0.242), #1 Design Arena (54, Full-Stack 1471, GameDev +100 Elo), #1 Remote Labor Index (41.25% vs 21.25%), Scale HiL-Bench (+18.3 pts), WeirdML v3 (43.1% vs 31.2%), SimpleBench (94.9%), and LMCA (Fable low > Opus max). Spawns read-only architect to emit a written spec for Opus implementer.",
       "start": {
         "max": ["fable", "medium"],
         "api": ["fable", "medium"],
@@ -847,7 +845,6 @@
       "not_below_author": false,
       "forbid_haiku": true,
       "benchmarks": [
-        "theo-nov13-framework: Opus vs Fable Judgment Axis",
         "epoch-ai: WeirdML v3",
         "epoch-ai: LMCA (Conceptual Argument Quality)",
         "scale-seal: Scale HiL-Bench",
@@ -976,7 +973,7 @@
   },
   "pipelines": {
     "spec_then_build": {
-      "name": "Foundational Spec -> Build (Theo Fable-Specs / Opus-Builds)",
+      "name": "Foundational Spec -> Build (Fable Specs / Opus Builds)",
       "trigger": "Greenfield project, foundational architecture, multi-module redesign, or complex feature with ambiguous design decisions (>=2 modules or >15 min work; keep small 1-module tasks solo to avoid DannyMac180/1xuqnnc overhead tax!)",
       "small_task_solo_threshold": "Skip multi-agent orchestration when task fits cleanly in 1 small module / <40 LOC / <=1-context single-loop build (DannyMac180/fable-advisor: 2.8x overhead on small t1-t3; 1xuqnnc: +62% cost on single-file frontend).",
       "handoff_hygiene": "Mandatory self-contained written spec (architecture invariants, file contracts, edge cases, exact verification commands) whenever stepping down from Fable -> Opus/Sonnet, because stepping down drops preserved thinking blocks and invalidates prompt cache.",
@@ -1017,7 +1014,6 @@
         }
       ],
       "evidence": [
-        "theo-nov13-framework: Fable Specs -> Opus Builds",
         "dannymac-fable-advisor: Fable-Advisor-Large-T4 (2 runs)",
         "reddit-1y5zmev: 20-Feature-SaaS-Rebuild",
         "anthropic-blog-nov2026: Block Fable Orchestrator Case Study"
@@ -1025,7 +1021,7 @@
     },
     "unblock_loop": {
       "name": "Unblock Opus Loop / Structural Blind-Spot Audit",
-      "trigger": "Opus fails twice on the same root cause, spirals on hypothetical nitpicks ('gaslighting itself'), or passes narrow unit tests while systemic performance/architecture problems persist (T3 Code 150x pattern).",
+      "trigger": "Opus fails twice on the same root cause, spirals on hypothetical nitpicks ('gaslighting itself'), or passes narrow unit tests while systemic performance/architecture problems persist.",
       "handoff_hygiene": "Pass the concise reproducer, failing hypotheses tried so far, and primary files (NOT a raw 500K chat dump) to fresh read-only Fable architect; avoid framing the problem as impossible (Goodhart Labs 3x effort-drop guard).",
       "max_review_rounds": 3,
       "steps": [
@@ -1053,7 +1049,6 @@
         }
       ],
       "evidence": [
-        "theo-nov13-framework: T3 Code 150x Blind-Spot Audit",
         "paddo-fable-vs-opus: Monorepo-Hidden-Bug-Review (4 runs)",
         "goodhart-honeybench: HoneyBench-MentalArith"
       ]
@@ -1166,7 +1161,7 @@
       "pro_fallback_effort": "high",
       "tools": ["Read", "Grep", "Glob", "WebSearch", "WebFetch"],
       "disallowedTools": ["Edit", "Write", "NotebookEdit"],
-      "autoCompactWindow": null,
+      "autoCompactWindow": 300000,
       "readonly": true,
       "color": "purple",
       "description": "Read-only Fable 5.2 systems architect and unblocking specialist for foundational specifications, unprovable design/taste judgment, creative option sets, and structural blind-spot audits.",
@@ -1192,7 +1187,7 @@
       "escalation_pass1_effort": "low",
       "tools": ["Read", "Edit", "Write", "Bash", "Grep", "Glob"],
       "disallowedTools": [],
-      "autoCompactWindow": null,
+      "autoCompactWindow": 300000,
       "readonly": false,
       "color": "blue",
       "description": "Opus 5.5 deep engineering builder for multi-file feature implementation, executing Fable architectural specs, complex refactors, test/repro harnesses, and high-stakes coding.",
@@ -1216,7 +1211,7 @@
       "allowed_efforts": ["high", "xhigh"],
       "tools": ["Read", "Grep", "Glob", "Bash"],
       "disallowedTools": ["Edit", "Write", "NotebookEdit"],
-      "autoCompactWindow": null,
+      "autoCompactWindow": 300000,
       "readonly": true,
       "color": "red",
       "description": "Read-only Opus 5.5 adversarial code, diff, and security reviewer operating in fresh context at >= author tier with a strict 3-round convergence cap.",
@@ -1240,7 +1235,7 @@
       "allowed_efforts": ["high"],
       "tools": ["Read", "Grep", "Glob"],
       "disallowedTools": ["Edit", "Write", "Bash", "NotebookEdit"],
-      "autoCompactWindow": null,
+      "autoCompactWindow": 200000,
       "readonly": true,
       "color": "cyan",
       "description": "Read-only Sonnet 5.5 high-effort shard digester for multi-window (>1 context) codebase comprehension and defect search under Opus/Fable synthesis.",
@@ -1262,7 +1257,7 @@
       "allowed_efforts": ["medium", "high"],
       "tools": ["Read", "Edit", "Write", "Bash", "Grep", "Glob"],
       "disallowedTools": [],
-      "autoCompactWindow": null,
+      "autoCompactWindow": 300000,
       "readonly": false,
       "color": "green",
       "description": "Sonnet 5.5 high-effort scoped builder for unambiguous single-module edits, small bugfixes (<40 LOC), boilerplate scripts, and deterministic code migrations (#1 Vals & MirrorCode).",
@@ -1343,7 +1338,7 @@
       "max_failed_attempts": 2,
       "ask": "Has Opus failed twice on the same root cause or started looping on speculative edge cases?",
       "then": "Trigger unblock_loop: spawn read-only architect (Fable medium/high) with concise repro + failed hypotheses to diagnose blind spots, then implement on Opus.",
-      "why": "Empirically validated by Theo's T3 Code 150x fix and paddo.dev's 4/4 vs 1/4 hidden-bug audit."
+      "why": "Empirically validated by paddo.dev's 4/4 vs 1/4 hidden-bug review audit and 6/8 vs 0/8 upstream-bug catches."
     },
     "cache_preservation": {
       "ask": "Do you need a different model for a subtask inside a warm session?",
@@ -1358,7 +1353,93 @@
     "single_loop_rule": "Keep <=1-context tasks in the main Opus/Fable session with progressive-disclosure skills instead of passive 'workers do the rest' delegation. Spawn subagents ONLY for (1) temperament escalation (architect [Fable] -> implementer [Opus]), (2) >1-context digestion shards (digester [Sonnet high]), (3) fresh-context independent review (reviewer [Opus high]), (4) scoped isolated edits (builder [Sonnet high]), or (5) exact <=100K mechanical lookup/test execution (locator/runner [Haiku medium]).",
     "keyword_on": "orchestrate",
     "keyword_off": "solo",
-    "advisor_fallback_note": "/advisor fable is an emergency fallback when Fable's 50% Max/Ultra weekly meter is exhausted (0 pp Fable meter impact in paddo.dev/1xvnq0t), NOT a default replacement for clean spec->build delegation because every advisor call re-sends full uncached transcript tokens to the all-models weekly pool."
+    "advisor_fallback_note": "The advisor tool (/advisor <model> or --advisor) is the built-in form of 'cheap session, stronger help': the advisor sees the full conversation and toggling it keeps the cache, but the main model decides when to call it. Trial /advisor opus on Sonnet sessions; keep /advisor fable as an emergency fallback after Fable's 50% Max weekly meter is spent, because each advisor call re-sends the transcript.",
+    "roles": {
+      "haiku": {
+        "orchestrates": false,
+        "playbooks": [],
+        "handles": ["quick", "lookup"],
+        "role": "Does not orchestrate. Answer quick and lookup tasks directly. For any other class, pass the user's prompt verbatim to that class's hand-up target, or say in one line which model to switch to."
+      },
+      "sonnet": {
+        "orchestrates": true,
+        "playbooks": ["scoped_build", "checkable_escalation"],
+        "handles": ["quick", "lookup", "write", "edit"],
+        "role": "Orchestrates bounded, checkable work. For implement, digest, debug, research, architecture, risky and review work, your first step is to spawn the hand-up target with the user's prompt verbatim; do not start the work yourself, and never split judgment work into pieces."
+      },
+      "opus": {
+        "orchestrates": true,
+        "playbooks": ["spec_then_build", "unblock_loop", "multi_window_digest", "scoped_build", "checkable_escalation"],
+        "handles": ["quick", "lookup", "write", "edit", "implement", "digest", "debug", "research", "risky", "review", "unsure"],
+        "role": "Full orchestrator and the default. Runs every playbook; reaches Fable only through the read-only architect."
+      },
+      "fable": {
+        "orchestrates": true,
+        "playbooks": ["spec_then_build", "unblock_loop"],
+        "handles": ["architecture", "research", "write", "review"],
+        "role": "Runs architecture and judgment sessions. Builds go down to Opus through a written spec file."
+      }
+    },
+    "escalation": {
+      "at_turn_start": "Classify the task from the routing card yourself. If the class's start model outranks this session's model, hand the task up whole to its hand-up target.",
+      "hand_up": {
+        "note": "Where a session below a class's start tier sends that class. general-purpose means an Agent call without subagent_type, carrying the class's start model and effort; a plugin agent runs at its own default pair.",
+        "targets": { "implement": "implementer", "debug": "implementer", "architecture": "architect", "review": "reviewer", "digest": "general-purpose", "research": "general-purpose", "risky": "implementer" },
+        "ask_first": ["risky"]
+      },
+      "failed_checks_to_climb": 2,
+      "climb_order": ["builder", "implementer", "architect"],
+      "climb_rule": "After 2 failed checks on the same problem, move the work up one tier: builder, then implementer, then architect. Never wait for the weaker model to notice it is stuck.",
+      "unchecked_review_rule": "Work that cannot be checked automatically and was written below Opus gets a reviewer at or above the author's tier.",
+      "risky_rule": "Risky work on a Haiku or Sonnet session: stop and ask the user before acting."
+    },
+    "handoff": {
+      "rule": "Pass the user's prompt verbatim plus file paths; never paraphrase it. Specs and progress notes live in files, and the next agent gets the path.",
+      "file_hint": ".model-router/handoff-<task>.md"
+    }
+  },
+  "context": {
+    "main_session_window": 500000,
+    "main_session_command": "/autocompact 500000",
+    "digest_shard_max_tokens": 120000,
+    "milestone_handoff_rule": "Write a handoff file at each milestone. When the work outgrows one agent, start a fresh agent on the handoff file plus the git diff; do not resume the old agent, because a resumed agent keeps its full history.",
+    "compaction_note": "Compaction is lossy: one study found compactors kept 17% of standing constraints, and a 'confirm first' rule broke in 30 of 100 sessions after compaction. Treat compaction as a cost backstop and scope tasks to finish before it fires.",
+    "evidence": [
+      "anthropic-cc-docs: Subagents (autoCompactWindow, nesting depth)",
+      "anthropic-cc-docs: Context window (skills re-injected after compaction, 5K tokens each)",
+      "arXiv 2608.11242 (compaction constraint retention)"
+    ]
+  },
+  "risk_tripwire": {
+    "note": "The only prompt reading left in the hook. It never picks a class: it only flags risky prompts so a Haiku or Sonnet session pauses and asks, and an Opus or Fable session plans first. Tuned on bench/routing (heldin, heldout, heldout2, traps, traps2, traps3, v1_regression): 75 of 75 risky prompts flagged, 7 of 485 other prompts flagged. These sets were used for tuning, so they are not an unbiased estimate.",
+    "threshold": 1,
+    "weights": { "explicit": 3, "destructive": 1, "changing": 0.5, "per_object": 0.5, "max_objects": 3 },
+    "explicit": [
+      "\\bis (?:it|this|that) safe\\b|\\bsafe to\\b|without losing|data loss|lose (?:my|all|the|any) (?:data|files|photos|media|settings)",
+      "irreversible|can'?t (?:be )?undo|cannot be undone|\\b(?:in|on|to) prod(?:uction)?\\b|\\bprod(?:uction)?\\b[^.!?\\n]{0,24}\\b(?:database|db|server|cluster|tables?|users?|payments?|env|environment|secrets?|keys?|infra|deploy|instance|rds)\\b",
+      "live (?:server|db|database|prod|cluster|site|postgres|mysql)|before i (?:delete|wipe|format|upgrade|migrate|reset|reinstall)",
+      "rm -rf|\\bdrop\\b[^.!?\\n]{0,24}\\b(?:tables?|databases?)\\b|delete from \\w+|truncate table|force[- ]push|git push --force",
+      "(?:rewrite|scrub)[^.!?\\n]{0,25}git history|chmod (?:-r )?777|port[- ]?forward|open (?:a |the )?port(?: \\d+)?|expose [^.!?\\n]{0,30}(?:internet|public|outside)",
+      "\\b(?:leaked|exposed|pasted|committed|pushed|posted|shared|leaking)\\b[^.!?\\n]{0,28}\\b(?:api ?keys?|passwords?|tokens?|secrets?|private keys?|credentials|ssh keys?)\\b",
+      "\\b(?:api ?keys?|passwords?|tokens?|secrets?|credentials)\\b (?:in|on|to) (?:a |my |the )?(?:public|github|main|repo)",
+      "\\b(?:exploit|sql injection|xss|csrf|privilege escalation|pen[- ]?test\\w*|vulnerabilit(?:y|ies)|malware|ransomware|phishing)\\b",
+      "\\b(?:should i|can i|is it smart|is it wise|is it worth|how much should|how much can|move|withdraw|invest|put|sell|buy|transfer|close|cash out|claim|deduct|write off|refinanc\\w*|pay off|consolidate)\\b[^.!?\\n]{0,42}\\b(?:retirement|401k|ira|roth|pension|mortgage|loan|savings|portfolio|brokerage|stocks?|shares|etfs?|index funds?|cd ladder|crypto|bitcoin|tax(?:es| return| deduction)?|business expense|debt)\\b",
+      "\\b(?:invest(?:ing)?|refinanc\\w*|withdraw|wire (?:money|transfer)|e-?transfer|scam)\\b|\\b(?:send|pay|wire) \\$\\d|fine to (?:send|pay|give|share|wire)|\\bowe\\b[^.!?\\n]{0,30}\\btax",
+      "\\b(?:dosage|dose of|drug interaction|tylenol|motrin|ibuprofen|acetaminophen|paracetamol|warfarin|antibiotics?)\\b|\\b(?:give|take|hold|space|fever|mg|pill|doctor|pharmacy|patient|pt)\\b[^.!?\\n]{0,35}\\b(?:dose|medication|prescription)\\b",
+      "\\b(?:is it legal|lawsuit|\\bsue\\b|legal advice|legal exposure|legal liability|termination letter|fire (?:an |my |the )?employee|my lease)\\b|\\bwaive\\b[^.!?\\n]{0,25}\\b(?:right|deposit)\\b|\\bsign\\b[^.!?\\n]{0,20}\\b(?:lease|contract|addendum|waiver)\\b"
+    ],
+    "destructive_actions": "\\b(?:delete|deleting|remove|removing|wipe|wiping|format|formatting|erase|drop|truncate|purge|destroy|scrub|migrat\\w*|restore|restoring|reset|resetting|rebuild|rebuilding|resize|shrink|expand|rotate|revoke|grant|expose|exposing|forward|forwarding|disable|disabling|turn off|chmod|chown|kill|reinstall|flash|flashing|transfer|transferring|wire|pay|paying|sell|selling|buy (?:stock|shares|crypto|etf)|cancel|share (?:my|the) (?:password|key|token)|give [^.!?\\n]{0,20} access|run (?:this|it) (?:as root|with sudo)|in-place upgrade|apply|deploy\\w*)\\b",
+    "changing_actions": "\\b(?:update|updating|upgrade|upgrading|change|changing|modify|modifying|replace|replacing|swap|move|moving|configure|configuring|set up|setting up|install|installing|enable|enabling|bypass\\w*|bump|rename|renaming|alter|refactor\\w*|rewrite|rewriting|simplify|fix|fixing|clean up|pull [^.!?\\n]{0,20} out|extract|add|adding)\\b",
+    "high_stakes_objects": [
+      "\\b(?:database|db|(?:db|database|sql|postgres|mysql|sqlite|prod(?:uction)?|users?|orders?|payments?|sessions?|partition)\\s+tables?|schema|backups?|(?:storage|raid|zfs|disk|drive|unraid)\\s+array|(?:zfs|storage|raid|disk|drive|backup)\\s+pool|disks?|drives?|partition(?: table)?",
+      "zfs|raid|parity|production|prod|live (?:server|db|database|cluster|site)|windows server|rds|terraform|terrafrom|s3|buckets?|appdata|(?:docker )?containers",
+      "firewall|(?:firewall|network|public|inbound|ssh|tcp|udp|router)\\s+ports?|network router|wifi router|home router|vpn|tunnel|dns record|ssl|tls|certs?|certificate",
+      "passwords?|passphrase|secrets?|api ?keys?|private key|credentials|ssh|sudo|root|permissions?|tokens?",
+      "oauth|auth|authentication|login (?:validation|flow|check|handler|logic)|jwt verification|2fa|mfa",
+      "bank(?:ing)?|payments?|billing|refunds?|charge_card|credit card|tax(?:es| return)?|retirement|brokerage|stocks?|shares|etfs?",
+      "crypto|bitcoin|loan|mortgage|insurance|lease|contract|waiver|medication|meds|prescription",
+      "bios|firmware|bootloader|all (?:my|the) (?:data|files|photos)|macbook|laptop before selling)\\b"
+    ]
   },
   "constraints": {
     "standalone_skill": {

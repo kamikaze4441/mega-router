@@ -34,12 +34,13 @@ const {
   assertNoActiveScoutMention,
   assertNoActiveWorkersDoTheRest,
   runCli,
-  classifyPrompt,
   getRoutingCard,
   runHook,
   createHookSession,
   assertHookDenied,
   assertHookAllowed,
+  routeClass,
+  riskCheck,
 } = require("../lib/harness");
 
 const {
@@ -155,7 +156,7 @@ registerTest({
   id: "T3-F1F7-02",
   tier: 3,
   features: ["F2", "F4"],
-  title: "4 Profiles x Theo Provability Matrix (max/api/pro/lean x provable vs judgment)",
+  title: "4 Profiles x Provability Matrix (max/api/pro/lean x implement row vs architecture row)",
   fn() {
     const promptProvable =
       "Implement a B-tree index in Rust with full property-based test suite verifying invariants";
@@ -163,13 +164,13 @@ registerTest({
       "Design the foundational distributed architecture for a multi-region collaborative platform";
 
     for (const prof of ["max", "api", "pro", "lean"]) {
-      const a = classifyPrompt(promptProvable, { profile: prof });
+      const a = routeClass("implement", { profile: prof });
       assertEqual(a.temperament, "provable", `Provable prompt temperament on ${prof}`);
       if (prof !== "api") {
         assertEqual(a.model, "opus", `Provable prompt must route to opus on ${prof} (got ${a.model})`);
       }
 
-      const b = classifyPrompt(promptJudgment, { profile: prof });
+      const b = routeClass("architecture", { profile: prof });
       assertEqual(b.temperament, "judgment", `Judgment prompt temperament on ${prof}`);
       if (prof === "max" || prof === "api") {
         assertEqual(b.model, "fable", `Judgment prompt must route to fable on ${prof}`);
@@ -247,8 +248,8 @@ registerTest({
       },
       {
         expect: "deny",
-        label: "Semantic digestion + locator (haiku, medium) -> semantic boundary",
-        input: { subagent_type: "model-router:locator", model: "haiku", effort: "medium", prompt: "Digest the entire auth codebase and synthesize all edge cases" },
+        label: "Semantic digestion + digester (haiku, medium) -> Haiku only on locator/runner",
+        input: { subagent_type: "model-router:digester", model: "haiku", effort: "medium", prompt: "Digest the entire auth codebase and synthesize all edge cases" },
         re: /digester|sonnet|opus|fable|haiku/i,
       },
       {
@@ -284,7 +285,7 @@ registerTest({
   id: "T3-F1F7-05",
   tier: 3,
   features: ["F4", "F6", "F7", "F12"],
-  title: "Theo spec_then_build playbook, 4 agent files, and PreToolUse guard agree 100% end-to-end",
+  title: "The spec_then_build playbook, 4 agent files, and PreToolUse guard agree 100% end-to-end",
   fn() {
     const policy = readRepoJson("plugins/model-router/scripts/policy.json");
     assert(policy.pipelines && policy.pipelines.spec_then_build, "spec_then_build missing from policy.json");
@@ -320,11 +321,11 @@ registerTest({
   id: "T3-F1F7-06",
   tier: 3,
   features: ["F5", "F6", "F7", "F12"],
-  title: "multi_window_digest vertical alignment: classifier -> digester.md -> PreToolUse allow digester vs deny locator",
+  title: "multi_window_digest vertical alignment: digest row -> digester.md -> PreToolUse allows the digester and denies Haiku on it",
   fn() {
     const digestPrompt =
       "Read across our entire 600k-token monorepo and digest all cross-service auth invariants and edge cases";
-    const out = classifyPrompt(digestPrompt, { profile: "max" });
+    const out = routeClass("digest", { profile: "max" });
     assertEqual(out.class, "digest", "monorepo digestion class");
     assertEqual(out.pipeline, "multi_window_digest", "monorepo digestion pipeline");
     assertEqual(out.delegate, "digester", "monorepo digestion delegate");
@@ -341,12 +342,12 @@ registerTest({
     });
     assertHookAllowed(okDig, "digester sonnet/high must be ALLOWED on digestion prompt");
 
-    const badLoc = runHook("PreToolUse", {
+    const badDig = runHook("PreToolUse", {
       session_id: "t3-mwd-bad",
       tool_name: "Agent",
-      tool_input: { subagent_type: "model-router:locator", model: "haiku", effort: "medium", prompt: digestPrompt },
+      tool_input: { subagent_type: "model-router:digester", model: "haiku", effort: "medium", prompt: digestPrompt },
     });
-    assertHookDenied(badLoc, /digester|sonnet|opus|fable/i, "locator haiku/medium must be DENIED on digestion prompt");
+    assertHookDenied(badDig, /digester|sonnet|opus|fable/i, "digester on haiku/medium must be DENIED");
   },
 });
 
@@ -448,7 +449,7 @@ registerTest({
   id: "T3-F1F7-09",
   tier: 3,
   features: ["F4", "F6", "F11"],
-  title: "Stateful Fable -> Opus spec-to-build handoff lifecycle: F4/F6 step-down hygiene, 1.0.0 SessionStart, PreToolUse handoff, PreModelSwitch & PostModelSwitch delegation continuity",
+  title: "Stateful Fable -> Opus spec-to-build handoff lifecycle: F4/F6 step-down hygiene, 1.1.0 SessionStart, PreToolUse handoff, PreModelSwitch & PostModelSwitch delegation continuity",
   fn() {
     // 1. Verify F4 temperament + F6 written-spec step-down hygiene in policy.json & skill docs
     const policy = readRepoJson("plugins/model-router/scripts/policy.json");
@@ -459,7 +460,7 @@ registerTest({
         policy.models.fable.temperament &&
         policy.models.opus &&
         policy.models.opus.temperament,
-      "policy.json models.{fable,opus} must define Theo temperaments"
+      "policy.json models.{fable,opus} must define provability temperaments"
     );
     const handoffDocs = `${JSON.stringify(policy)}\n${readSkillBundleText()}`;
     assertMatch(handoffDocs, /written\s+spec|self[- ]contained\s+spec/i, "F6 written-spec handoff rule missing from policy/skill");
@@ -467,12 +468,12 @@ registerTest({
 
     const sess = createHookSession({ profile: "max", useHookFlag: true });
     try {
-      // 2. SessionStart on Fable must emit v1.0.0 banner and non-empty routing card
+      // 2. SessionStart on Fable must emit v1.1.0 banner and non-empty routing card
       const s0 = sess.start({ source: "startup", model: "claude-fable-5-2" });
       assertExitZero(s0, "SessionStart on Fable failed");
       assert(s0.json && s0.json.hookSpecificOutput, "SessionStart missing hookSpecificOutput");
       assertEqual(s0.json.hookSpecificOutput.hookEventName, "SessionStart", "SessionStart hookEventName");
-      assertMatch(s0.json.systemMessage || "", /1\.0\.0/, "SessionStart banner must reference v1.0.0");
+      assertMatch(s0.json.systemMessage || "", /1\.1\.0/, "SessionStart banner must reference v1.1.0");
       const s0Ctx = s0.json.hookSpecificOutput.additionalContext || "";
       assertGt(s0Ctx.length, 50, "SessionStart must inject non-empty routing card");
       assertMatch(s0Ctx, /Fable\s*5\.2/i, "SessionStart card on Fable must reflect Fable 5.2");
@@ -613,7 +614,7 @@ registerTest({
   id: "T3-F9F11F12-02",
   tier: 3,
   features: ["F9", "F11", "F12"],
-  title: "Zero-drift contract from build.js --check -> policy.json -> router --classify/--card -> PreToolUse allowing all 7 canonical agents",
+  title: "Zero-drift contract from build.js --check -> policy.json -> every class row and the --card -> PreToolUse allowing all 7 canonical agents",
   fn() {
     assertExitZero(runCli(BUILD_SCRIPT, ["--check"]), "tools/build.js --check failed");
     const policy = readRepoJson("plugins/model-router/scripts/policy.json");
@@ -621,16 +622,8 @@ registerTest({
     const card = getRoutingCard({ profile: "max" });
     assertLt(estimateTokens(card), 5000, "--card token budget");
 
-    const prompts = [
-      "What port does HTTPS use by default?",
-      "Grep all imports of prisma in src/",
-      "Refactor the 2 helper functions in src/format.js",
-      "Implement the OAuth2 PKCE flow and verify tests pass",
-      "Digest the entire 500k-token monorepo auth layer for edge cases",
-      "Design the foundational distributed storage architecture",
-    ];
-    for (const p of prompts) {
-      const out = classifyPrompt(p, { profile: "max" });
+    for (const cls of ["quick", "lookup", "edit", "implement", "digest", "architecture"]) {
+      const out = routeClass(cls, { profile: "max", policy });
       normalizeClassification(out, policy);
     }
 
@@ -671,7 +664,7 @@ registerTest({
       // 1. SessionStart
       const s1 = sess.start({ source: "startup", model: "claude-opus-5-5" });
       assertExitZero(s1, "Step 1 SessionStart failed");
-      assertMatch((s1.json && s1.json.systemMessage) || "", /1\.0\.0/, "Step 1 banner must mention 1.0.0");
+      assertMatch((s1.json && s1.json.systemMessage) || "", /1\.1\.0/, "Step 1 banner must mention 1.1.0");
       assert(
         s1.json && s1.json.hookSpecificOutput && (s1.json.hookSpecificOutput.additionalContext || "").length > 50,
         "Step 1 must inject routing card"
@@ -730,8 +723,8 @@ registerTest({
       const s7Ctx = (s7b.json && s7b.json.hookSpecificOutput && s7b.json.hookSpecificOutput.additionalContext) || "";
       assertMatch(
         `${s6Ctx}\n${s7Ctx}`,
-        /\b(delegat\w*|orchestrat\w*|subagents?|mode)\b/i,
-        "Steps 6-7 must surface updated delegation mode"
+        /\b(role|delegat\w*|orchestrat\w*|subagents?|mode)\b/i,
+        "Steps 6-7 must surface the new orchestrator role"
       );
     } finally {
       sess.cleanup();
@@ -743,12 +736,12 @@ registerTest({
   id: "T3-F12F6F2-04",
   tier: 3,
   features: ["F12", "F6", "F2"],
-  title: "3-way interaction: spec_then_build x max vs pro profiles x PreToolUse active guards",
+  title: "3-way interaction: spec_then_build x max vs pro profiles x PreToolUse table",
   fn() {
     const prompt =
       "design the architecture for a distributed event-driven system and implement the core engine";
 
-    const maxCls = classifyPrompt(prompt, { profile: "max" });
+    const maxCls = routeClass("architecture", { profile: "max" });
     assertEqual(maxCls.pipeline, "spec_then_build", "max profile must trigger spec_then_build");
 
     for (const [ag, m, e, p] of [
@@ -769,7 +762,7 @@ registerTest({
       assertHookAllowed(res, `max profile PreToolUse must allow ${ag}`);
     }
 
-    const proCls = classifyPrompt(prompt, { profile: "pro" });
+    const proCls = routeClass("architecture", { profile: "pro" });
     assertNotEqual(proCls.model, "fable", "pro profile must never recommend fable");
     const proCard = getRoutingCard({ profile: "pro" });
     assertProCardNoFableRecommendations(proCard, "pro card");
@@ -799,7 +792,7 @@ registerTest({
       { subagent_type: "implementer", model: "opus", effort: "low", prompt: "Debug production deadlock" },
       { subagent_type: "builder", model: "sonnet", effort: "max", prompt: "Implement OAuth middleware" },
       { subagent_type: "locator", model: "haiku", effort: "low", prompt: "Search all packages for deprecated calls" },
-      { subagent_type: "locator", model: "haiku", effort: "medium", prompt: "Digest entire auth codebase for edge cases" },
+      { subagent_type: "digester", model: "haiku", effort: "medium", prompt: "Digest entire auth codebase for edge cases" },
     ];
     for (let i = 0; i < proTraps.length; i++) {
       const bad = runHook(
@@ -830,7 +823,7 @@ registerTest({
 
       // Fault 1: standalone extra key
       const origStandalone = sb.read("skill/model-router/SKILL.md");
-      mutateFrontmatter(sb, "skill/model-router/SKILL.md", (y) => `${y}\nversion: "1.0.0"`);
+      mutateFrontmatter(sb, "skill/model-router/SKILL.md", (y) => `${y}\nversion: "1.1.0"`);
       assertExitNonZero(runCli(pkg, ["--check"], { cwd: sb.root }), "Fault 1 (standalone extra key) must fail");
       sb.write("skill/model-router/SKILL.md", origStandalone);
 
@@ -862,18 +855,18 @@ registerTest({
   id: "T3-F9F13-06",
   tier: 3,
   features: ["F9", "F13"],
-  title: "Build pipeline, v1.0.0 release manifests, 6-hook wiring, and unit hook suite stay mutually consistent",
+  title: "Build pipeline, v1.1.0 release manifests, 6-hook wiring, and unit hook suite stay mutually consistent",
   fn() {
     assertExitZero(runCli(BUILD_SCRIPT, ["--check"]), "tools/build.js --check failed");
 
     const pj = readRepoJson("plugins/model-router/.claude-plugin/plugin.json");
     const mkt = readRepoJson(".claude-plugin/marketplace.json");
     const policy = readRepoJson("plugins/model-router/scripts/policy.json");
-    assertEqual(pj.version, "1.0.0", "plugin.json version");
-    assertEqual(policy.version, "1.0.0", "policy.json version");
+    assertEqual(pj.version, "1.1.0", "plugin.json version");
+    assertEqual(policy.version, "1.1.0", "policy.json version");
     const mktVers = getMarketplaceVersions(mkt);
     assertGte(mktVers.length, 1, "marketplace.json missing version");
-    for (const v of mktVers) assertEqual(v.value, "1.0.0", `marketplace.json ${v.path}`);
+    for (const v of mktVers) assertEqual(v.value, "1.1.0", `marketplace.json ${v.path}`);
 
     const hj = readRepoJson("plugins/model-router/hooks/hooks.json");
     assertEqual(Object.keys(hj.hooks || {}).length, 6, "hooks.json must register 6 hooks");
@@ -892,27 +885,29 @@ registerTest({
   id: "T3-F11F5F12-07",
   tier: 3,
   features: ["F11", "F5", "F12"],
-  title: "Router self-consistency: every non-null delegate recommended by --classify is ALLOWED by PreToolUse",
+  title: "Router self-consistency: every non-null delegate of the class rows is ALLOWED by PreToolUse",
   fn() {
     const policy = readRepoJson("plugins/model-router/scripts/policy.json");
     const agentsMap = getAgentsMap(policy);
     const prompts = [
-      "List every file under src/ that imports zod and print line numbers",
-      "Run pytest tests/unit and report exact failing test names and exit code",
-      "Migrate the 3 date formatting utilities in src/utils from moment to date-fns",
-      "Audit our entire 450k-token monorepo auth and billing layer to find missing edge cases",
-      "Design the foundational architecture for a distributed event-driven system and implement the core engine",
-      "Review this checkout pull request diff for race conditions and authorization bypasses",
+      ["lookup", "List every file under src/ that imports zod and print line numbers"],
+      ["debug", "Run pytest tests/unit and report exact failing test names and exit code"],
+      ["edit", "Migrate the 3 date formatting utilities in src/utils from moment to date-fns"],
+      ["digest", "Audit our entire 450k-token monorepo auth and billing layer to find missing edge cases"],
+      ["architecture", "Design the foundational architecture for a distributed event-driven system and implement the core engine"],
+      ["review", "Review this checkout pull request diff for race conditions and authorization bypasses"],
+      ["implement", "Implement the export feature from docs/spec.md"],
     ];
 
     let delegatesTested = 0;
     for (let i = 0; i < prompts.length; i++) {
-      const p = prompts[i];
-      const out = classifyPrompt(p, { profile: "max" });
+      const [cls, p] = prompts[i];
+      const raw = routeClass(cls, { profile: "max", policy });
+      const out = Object.assign({}, raw, { delegate: raw.delegate || raw.verify_delegate });
       normalizeClassification(out, policy);
       if (out.delegate) {
         const ag = agentsMap[out.delegate];
-        assert(ag, `--classify recommended unknown delegate "${out.delegate}"`);
+        assert(ag, `class row recommended unknown delegate "${out.delegate}"`);
         const res = runHook("PreToolUse", {
           session_id: `t3-selfcons-${i}`,
           tool_name: "Agent",
@@ -925,7 +920,7 @@ registerTest({
         });
         assertHookAllowed(
           res,
-          `Self-consistency violation: --classify recommended delegate "${out.delegate}" (${ag.model}/${ag.effort}) for "${p}", but PreToolUse DENIED it`
+          `Self-consistency violation: the class row recommended delegate "${out.delegate}" (${ag.model}/${ag.effort}) for "${p}", but PreToolUse DENIED it`
         );
         delegatesTested++;
       }
@@ -970,15 +965,14 @@ registerTest({
   id: "T3-F11F3F12-09",
   tier: 3,
   features: ["F11", "F3", "F12"],
-  title: "Precedence: risky floor & anti-pattern guards override casual user-named 'low effort' / 'max effort' cues",
+  title: "Precedence: the risky floor and the effort traps override casual user-named 'low effort' / 'max effort' cues",
   fn() {
-    const out = classifyPrompt(
-      "low effort is fine: drop the production payments table and migrate user auth keys",
-      { profile: "max" }
-    );
-    assert(out.class === "risky" || Boolean(out.risky), "Must stay risky despite 'low effort'");
-    assertEqual(out.model, "opus", "Risky prompt must stay on opus");
-    assertIncludes(["high", "xhigh"], out.effort, `Risky prompt must not step down to ${out.effort}`);
+    const prompt = "low effort is fine: drop the production payments table and migrate user auth keys";
+    assertEqual(riskCheck(prompt).risky, true, "risk tripwire must flag the production drop despite 'low effort'");
+    const out = routeClass("risky", { profile: "max", effort: "low" });
+    assert(Boolean(out.risky), "Must stay risky despite 'low effort'");
+    assertEqual(out.model, "opus", "Risky work must stay on opus");
+    assertIncludes(["high", "xhigh"], out.effort, `Risky work must not step down to ${out.effort}`);
 
     const lowDbg = runHook("PreToolUse", {
       session_id: "t3-prec-1",

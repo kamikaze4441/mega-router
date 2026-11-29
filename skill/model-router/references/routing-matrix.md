@@ -1,6 +1,6 @@
-# Routing Matrix, Model Specs & Provenance (v1.0.0)
+# Routing Matrix, Model Specs & Provenance (v1.1.0)
 
-Generated deterministically from `evidence/routing-inputs.json` (Schema v3) and `evidence/points.csv` (**1361** verified rows across **71** CSV sources / **94** registered sources, **82.6%** non-vendor).
+Generated deterministically from `evidence/routing-inputs.json` (Schema v3) and `evidence/points.csv` (**1361** verified rows across **71** CSV sources / **93** registered sources, **82.6%** non-vendor).
 
 ## 1. Provenance Trust-Weight Schedule
 
@@ -117,5 +117,5 @@ Both Opus 5.5 and Fable 5.2 run cyber/bio/RSI classifiers on 1P surfaces (cyber 
 
 - **`small_bug`:** Is it a small bug (<40 LOC) with all relevant code in the prompt and a clear check? -> Treat as a scoped edit: Sonnet 5.5 · high (or delegate to builder), and verify with runner. *(Small self-contained bugs with a clear check succeed reliably on Sonnet high at 1/5th Pro quota burn.)*
 - **`named_effort`:** Does the prompt explicitly name an effort level? -> Honor the named effort on the resolved model, except risky work never steps below Opus 5.5 · high and coding subagents never default to max without explicit user override. *(Explicit user effort overrides automatic effort except hard safety floors.)*
-- **`unblock_escalation`:** Has Opus failed twice on the same root cause or started looping on speculative edge cases? -> Trigger unblock_loop: spawn read-only architect (Fable medium/high) with concise repro + failed hypotheses to diagnose blind spots, then implement on Opus. *(Empirically validated by Theo's T3 Code 150x fix and paddo.dev's 4/4 vs 1/4 hidden-bug audit.)*
+- **`unblock_escalation`:** Has Opus failed twice on the same root cause or started looping on speculative edge cases? -> Trigger unblock_loop: spawn read-only architect (Fable medium/high) with concise repro + failed hypotheses to diagnose blind spots, then implement on Opus. *(Empirically validated by paddo.dev's 4/4 vs 1/4 hidden-bug review audit and 6/8 vs 0/8 upstream-bug catches.)*
 - **`cache_preservation`:** Do you need a different model for a subtask inside a warm session? -> Delegate via an isolated non-fork subagent (or adjust /effort / ultrathink, which preserves prompt cache) instead of switching the main session's /model mid-conversation (+42% cache-bust tax). *(dominicrico/jev-router (+42% cost) and donimas/ai-routing (0 cached reads on /model switch).)*

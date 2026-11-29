@@ -1,4 +1,4 @@
-# Platform & Surface Guide (v1.0.0)
+# Platform & Surface Guide (v1.1.0)
 
 ## 1. Four-Surface Capability Matrix
 
@@ -12,7 +12,7 @@
 
 ## 2. Claude Code Subagent & Hook Invariants
 
-- **Non-fork precedence (CC v2.1.292+ / v2.1.302+ / v2.1.318+):** Always pass an explicit non-fork `subagent_type` whenever routing `model` or `effort`. Omitting `subagent_type` defaults to fork mode and silently ignores overrides. Note built-in `Explore` may step down models — prefer explicit `model-router:locator` (`Haiku · medium <=100K`) or `model-router:digester` (`Sonnet · high >1 ctx`).
+- **Named-subagent precedence (CC v2.1.292+):** Pass a named `subagent_type` whenever routing `model` or `effort`. Omitting `subagent_type` starts a fresh general-purpose agent (overrides honored); only `subagent_type: "fork"` inherits the parent model and ignores overrides. Subagents can nest up to 3 layers unless their `tools` omit `Agent` (all 7 plugin agents do). Note built-in `Explore` may step down models — prefer explicit `model-router:locator` (`Haiku · medium <=100K`) or `model-router:digester` (`Sonnet · high >1 ctx`).
 - **Subagent limits:** Max nesting depth **3** layers; max **20** concurrent subagents; strict **camelCase** frontmatter keys; Haiku subagents require `autoCompactWindow >= 100000`; read-only agents must declare both explicit `tools` and `disallowedTools`.
 - **Hook Matcher Boundary (`PreToolUse` === `"Agent|Task"`):** Anthropic Nov 24 blog (the-work-after-you-open-a-pr) proves PreToolUse on Bash breaks /ship PR watch; Max Taylor 54-run tdd-guard benchmark proves PreToolUse on Write/Edit inflates cost 2.2x-3.8x and lowers spec adherence.
 - **Synced-skill security stripping (CC v2.1.273+):** Synced skills strip 11 Claude Code extension fields (including `hooks`, `mcpServers`, `permissionMode`, `model`, `effort`), which is why standalone `skill/model-router/SKILL.md` stays strictly within the 6-key open spec.

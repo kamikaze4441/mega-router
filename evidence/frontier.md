@@ -5,7 +5,7 @@
 ## Profile Economics & Dataset Composition
 
 - **Profile**: `max` | **Fable Cost Multiplier (`fable_weight`)**: `4.0x`
-- **Weight Rationale**: Models ~4.0x Opus 5.5 monthly headroom over Fable 5.2 under Anthropic's 50% weekly Fable cap (Theo ~$14K vs ~$3K/mo; paddo.dev 3.5x-5x; 1xy74hy 4.2x-7x; 1xjiwiq ~$2.3K/wk Opus vs ~$470-$650/wk Fable; Anthropic confirmation that the extra 60% API cache-read cut did not carry to subscription meters).
+- **Weight Rationale**: Models ~4.0x Opus 5.5 monthly headroom over Fable 5.2 under Anthropic's 50% weekly Fable cap (paddo.dev 3.5x-5x; 1xy74hy 4.2x-7x; 1xjiwiq ~$2.3K/wk Opus vs ~$470-$650/wk Fable; Anthropic confirmation that the extra 60% API cache-read cut did not carry to subscription meters).
 - **Dataset Composition**: 1361 verified rows — `independent`: 953, `vendor`: 237, `empirical_study`: 105, `community_repo`: 41, `community`: 25 (**82.6% non-vendor**).
 
 ### Nov 2026 Official API Pricing, Cache-Read Parity & Blended Agentic Workload
@@ -530,5 +530,5 @@
 - **Lower-Is-Better & Non-Capability Telemetry Separated**: Error, hallucination, refusal, IPI ASR, slop, quota-burn, cost-only metrics, and operational telemetry (`Cache Hit (%)`) are validated in `points.csv` for pricing/economics citations and never fed into higher-is-better capability composites or Pareto maximization.
 - **No Suite-Average Cost Leakage**: On `aa-v5`, `aa-claude-code`, and `lmarena-hf`, overall suite/session `cost_usd`/`time_min`/`out_tokens` appear ONLY on the composite/overall index rows (`AA Intelligence Index v5`, `AA Claude Code Agent Index`, `LMArena Agent Arena Overall`), never duplicated onto individual sub-benchmarks or sub-splits.
 - **Provisional Haiku & Pre-Oct-7 Sonnet Costs**: Artificial Analysis Haiku 5.5 costs reflect <=100K pricing (understating >100K workloads); Sep 28 Sonnet 5.5 vendor charts reflect pre-Oct-7 $0.20 cache reads (updated to $0.10 in Oct 7 charts and live CursorBench 4.0).
-- **Undisclosed Official Subscription Weights**: Anthropic does not publish internal Pro/Max/Ultra quota formulas; `fable_weight = 4.0` (`max`) and `2.0` (sensitivity) are empirically grounded in Theo, `paddo.dev`, `1xy74hy`, `1xjiwiq`, and `what-a-task-costs-on-opus-5-5`.
+- **Undisclosed Official Subscription Weights**: Anthropic does not publish internal Pro/Max/Ultra quota formulas; `fable_weight = 4.0` (`max`) and `2.0` (sensitivity) are empirically grounded in `paddo.dev`, `1xy74hy`, `1xjiwiq`, and `what-a-task-costs-on-opus-5-5`.
 - **Verified Unscored Leaderboards**: GDM-MRCRv2, LongBench v2, RULER, LiveCodeBench, BigCodeBench, Aider Polyglot, SWE-rebench, BFCL, and BrowseComp were directly inspected and confirmed unscored for Claude 5.5 / Fable 5.2 (see `evidence/sources.md` Section 4).

@@ -4,24 +4,24 @@ description: "Routes tasks to the best Claude model, effort level, and subagents
 license: MIT
 compatibility: "Claude Code, claude.ai, Claude Desktop, Skills API"
 metadata:
-  version: "1.0.0"
+  version: "1.1.0"
   schema: "3"
   author: "kamikaze4441"
 ---
 
-# model-router (v1.0.0)
+# model-router (v1.1.0)
 
-Evidence-driven, phase-aware Claude model, effort, and subagent router grounded in 1,361 verified multi-source benchmark rows across 71 active / 94 registered sources.
+Evidence-driven, phase-aware Claude model, effort, and subagent router grounded in 1,361 verified multi-source benchmark rows across 71 active / 93 registered sources.
 
 ## Operating Mode (Dual-Surface)
 
 - **Claude Code (Active Orchestration):** Use typed non-fork subagents `Agent(subagent_type="model-router:<role>", model="<alias>", effort="<level>")`, `/effort`, `ultrathink`, `/model`, and `/advisor`. Delegate distinct subtasks via isolated non-fork subagents instead of switching the main session model mid-conversation.
 - **`claude.ai` Web & Desktop Chat (Advisory + Written-Spec Handoff):** Chat has NO `Agent` tool, NO subagent hooks, and NO `/model` or `/effort` slash commands. NEVER tell a Chat user to run `/model`, `/effort`, or spawn subagents. Instead, when mismatched, open with one line `⚙ Better on <model> · <effort>: <reason>` pointing to the **UI model/effort picker**, and for multi-phase specs or unblocking, emit a self-contained written spec/diagnosis block to paste into a fresh Opus/Fable chat.
 
-## 1. Theo's Opus-vs-Fable Provability Rule
+## 1. Opus-vs-Fable Provability Rule
 
-- **Opus 5.5 ("teacher's pet" / "Allen"):** Daily-driver workhorse for provable, verifiable, hill-climbable engineering (implementing from specs, multi-file refactors, test harnesses, security/code audits) with **~4x Claude Max subscription headroom** over Fable (50% weekly cap).
-- **Fable 5.2 ("smart kid in the back row" / "Brad"):** Escalation specialist for unprovable architectural judgment, creative/UI taste & genuinely distinct design options, structural blind-spot audits (T3 Code 150x wire-data fix; paddo.dev 4/4 vs 1/4), and breaking stuck Opus nitpick loops ("gaslighting itself").
+- **Opus 5.5:** Daily-driver workhorse for provable, verifiable, hill-climbable engineering (implementing from specs, multi-file refactors, test harnesses, security/code audits) with **~4x Claude Max subscription headroom** over Fable (50% weekly cap).
+- **Fable 5.2:** Escalation specialist for unprovable architectural judgment, creative/UI taste & genuinely distinct design options, structural blind-spot audits (paddo.dev 4/4 vs 1/4 hidden-bug reviews), and breaking stuck Opus nitpick loops ("gaslighting itself").
 - **Single-question test:** *"Can the result be verified and hill-climbed toward a clear target?"* Yes -> **Opus 5.5** (`high`/`medium`). No -> **Fable 5.2** (`medium`/`high`).
 
 ## 2. 12-Class Routing Table (Max Default + Profile Deltas)
@@ -46,8 +46,8 @@ Evidence-driven, phase-aware Claude model, effort, and subagent router grounded 
 ## 3. Single-Loop First, Haiku Boundary & 7 Subagent Roles
 
 - **Eliminate Haiku digestion failure:** Keep `<=1`-context comprehension, research, and small single-module builds (`<40 LOC`) in the main Opus/Fable session (zero subagents — avoids `+62%` / `2.8x` small-task subagent overhead tax). For `>1`-context corpora (`>200K-1M+`), shard flat in parallel to **`digester`** (`Sonnet 5.5 · high`, 0.831 F1 @ -31% cost vs Haiku 0.677 F1). Confine **Haiku (`medium`, `autoCompactWindow: 100000`)** strictly to mechanical lookup (`locator`) and verbatim test execution (`runner`) `<=100K` tokens.
-- **7 roles (`model-router:*`):** `architect` (`fable/medium`, read-only, Pro -> `opus/high`), `implementer` (`opus/high`), `reviewer` (`opus/high`, read-only, `>= author`, `<=3` rounds), `digester` (`sonnet/high`, read-only, `>1` ctx only), `builder` (`sonnet/high`), `locator` (`haiku/medium`, read-only, `<=100K`), `runner` (`haiku/medium`, read-only, `<=100K`).
-- **Non-fork rule (Claude Code):** Always pass an explicit non-fork `subagent_type` when setting `model` or `effort` (omitting `subagent_type` runs fork mode and silently ignores overrides).
+- **7 roles (`model-router:*`):** `architect` (`fable/medium`, read-only, Pro -> `opus/high`, `<=300K`), `implementer` (`opus/high`, `<=300K`), `reviewer` (`opus/high`, read-only, `>= author`, `<=3` rounds, `<=300K`), `digester` (`sonnet/high`, read-only, `>1` ctx only, `<=200K`), `builder` (`sonnet/high`, `<=300K`), `locator` (`haiku/medium`, read-only, `<=100K`), `runner` (`haiku/medium`, read-only, `<=100K`).
+- **Named-subagent rule (Claude Code):** Pass a named `subagent_type` (for example `model-router:implementer`) when setting `model` or `effort`. Leaving it out starts a fresh general-purpose agent; `subagent_type: "fork"` copies the conversation and always runs on the parent model, so a fork ignores `model` and `effort`.
 
 ## 4. Five Multi-Phase Playbooks & Written-Spec Handoff
 

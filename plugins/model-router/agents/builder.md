@@ -4,6 +4,7 @@ description: "Sonnet 5.5 high-effort scoped builder for unambiguous single-modul
 tools: Read, Edit, Write, Bash, Grep, Glob
 model: sonnet
 effort: high
+autoCompactWindow: 300000
 color: green
 ---
 
