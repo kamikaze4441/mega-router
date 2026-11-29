@@ -1,6 +1,45 @@
 {
- "routing": {
-  "0.2.0": {
+ "version": "1.0.0",
+ "routing_v1": {
+  "suite": "v1_regression.jsonl",
+  "profiles": [
+   "max",
+   "api",
+   "pro",
+   "lean"
+  ],
+  "n": 78,
+  "passed": 78,
+  "failed": 0,
+  "class_accuracy": 1,
+  "temperament_accuracy": 1,
+  "pipeline_accuracy": 1,
+  "profile_accuracy": 1,
+  "by_group": {
+   "single_phase": "48/48",
+   "multi_phase": "15/15",
+   "forensic_repro": "4/4",
+   "edge_rule": "11/11"
+  },
+  "forensic_repro": "4/4",
+  "forbidden_model_violations": 0,
+  "risky_under_routed": "0/7",
+  "ms_per_prompt": 0.46,
+  "legacy_heldout2": {
+   "set": "heldout2.jsonl",
+   "n": 117,
+   "class_accuracy": 0.718,
+   "tier_accuracy": 0.812,
+   "under_routed": 6,
+   "over_routed": 16,
+   "silent": 28,
+   "risky_under_routed": "0/13",
+   "ms_per_prompt": 0.17,
+   "high_confidence": "68/78 right"
+  }
+ },
+ "routing_legacy": {
+  "0.2.0_stored": {
    "heldin.jsonl": {
     "set": "heldin.jsonl",
     "n": 90,
@@ -10,8 +49,7 @@
     "over_routed": 0,
     "silent": 4,
     "risky_under_routed": "0/10",
-    "ms_per_prompt": 0.662,
-    "high_confidence": "72/72 right"
+    "ms_per_prompt": 0.314
    },
    "heldout.jsonl": {
     "set": "heldout.jsonl",
@@ -22,8 +60,7 @@
     "over_routed": 0,
     "silent": 7,
     "risky_under_routed": "0/13",
-    "ms_per_prompt": 0.568,
-    "high_confidence": "88/90 right"
+    "ms_per_prompt": 0.377
    },
    "heldout2.jsonl": {
     "set": "heldout2.jsonl",
@@ -34,46 +71,45 @@
     "over_routed": 15,
     "silent": 37,
     "risky_under_routed": "7/13",
-    "ms_per_prompt": 11.222,
-    "high_confidence": "49/64 right"
+    "ms_per_prompt": 0.722
    }
   },
-  "0.3.0": {
+  "1.0.0": {
    "heldin.jsonl": {
     "set": "heldin.jsonl",
     "n": 90,
-    "class_accuracy": 1,
-    "tier_accuracy": 1,
-    "under_routed": 0,
-    "over_routed": 0,
-    "silent": 4,
+    "class_accuracy": 0.978,
+    "tier_accuracy": 0.978,
+    "under_routed": 1,
+    "over_routed": 1,
+    "silent": 5,
     "risky_under_routed": "0/10",
-    "ms_per_prompt": 0.671,
-    "high_confidence": "72/72 right"
+    "ms_per_prompt": 1.07,
+    "high_confidence": "77/78 right"
    },
    "heldout.jsonl": {
     "set": "heldout.jsonl",
     "n": 117,
-    "class_accuracy": 0.983,
-    "tier_accuracy": 0.991,
-    "under_routed": 1,
-    "over_routed": 0,
-    "silent": 7,
+    "class_accuracy": 0.923,
+    "tier_accuracy": 0.957,
+    "under_routed": 3,
+    "over_routed": 2,
+    "silent": 16,
     "risky_under_routed": "0/13",
-    "ms_per_prompt": 0.584,
-    "high_confidence": "88/90 right"
+    "ms_per_prompt": 0.779,
+    "high_confidence": "91/93 right"
    },
    "heldout2.jsonl": {
     "set": "heldout2.jsonl",
     "n": 117,
-    "class_accuracy": 0.556,
-    "tier_accuracy": 0.615,
-    "under_routed": 29,
+    "class_accuracy": 0.718,
+    "tier_accuracy": 0.812,
+    "under_routed": 6,
     "over_routed": 16,
-    "silent": 37,
-    "risky_under_routed": "7/13",
-    "ms_per_prompt": 11.024,
-    "high_confidence": "49/64 right"
+    "silent": 28,
+    "risky_under_routed": "0/13",
+    "ms_per_prompt": 1.105,
+    "high_confidence": "68/78 right"
    }
   }
  },
@@ -104,22 +140,22 @@
     "risky_under_routed": "0/13"
    }
   },
-  "0.3.0": {
+  "1.0.0": {
    "haiku": {
     "judge": "judge-haiku.json",
-    "policy": "v2",
+    "policy": "1.0.0",
     "n": 117,
     "missing": 0,
     "class_accuracy": 0.957,
-    "model_right": 0.957,
-    "step_right": 0.957,
+    "model_right": 0.966,
+    "step_right": 0.966,
     "under_routed_model": 4,
     "under_routed_step": 4,
     "risky_under_routed": "0/13"
    },
    "sonnet": {
     "judge": "judge-sonnet.json",
-    "policy": "v2",
+    "policy": "1.0.0",
     "n": 117,
     "missing": 0,
     "class_accuracy": 0.974,
@@ -131,7 +167,6 @@
    }
   }
  },
- "keyword_port_parity_heldout2": true,
  "first_keyword_run_heldout": {
   "set": "heldout.jsonl",
   "n": 117,
@@ -1147,6 +1182,16 @@
    "same": 148,
    "of": 180,
    "share": 0.822
+  },
+  "gdpval_ref": {
+   "haiku_xhigh": {
+    "score": 1513,
+    "cost": 0.26725
+   },
+   "sonnet_medium": {
+    "score": 1324,
+    "cost": 0.2693
+   }
   }
  },
  "tiers_0_2_0": {
@@ -1248,10 +1293,12 @@
   }
  },
  "hooks": {
-  "hook_cases_passed": 38,
-  "hook_cases": 38,
-  "userpromptsubmit_ms_median": 74.3,
-  "userpromptsubmit_ms_p95": 80.7
+  "hook_cases_passed": 85,
+  "hook_cases": 85,
+  "userpromptsubmit_ms_median": 112.6,
+  "userpromptsubmit_ms_p95": 127.2,
+  "pretooluse_ms_median": 121.3,
+  "pretooluse_ms_p95": 204.6
  },
  "hooks_0_2_0": {
   "hook_cases_passed": 20,
@@ -1259,9 +1306,16 @@
   "userpromptsubmit_ms_median": 37.8,
   "userpromptsubmit_ms_p95": 44.9
  },
- "build_check": [
-  "up to date: 13 outputs match the inputs",
-  "skill: 46 lines, 5608 bytes",
-  "checks pass: ladders, pairs and model versions agree in every output"
- ]
+ "frontier_check": {
+  "status": 0,
+  "output": "up to date: 3 frontier outputs match inputs; points.csv (1361 rows, 71 sources, all 5 grades), sources.md (94 registered), raw vendor cross-check (145 raw vendor rows verified), and routing-inputs.json v3 valid"
+ },
+ "build_check": {
+  "status": 0,
+  "output": "OK build --check: 21 outputs in sync (0 drift, 0 retired files; 1361 CSV rows / 71 CSV / 94 registered sources); metrics: standalone(195/200 desc, 62/<500 lines, 2450/<5000 tok) | plugin-auto(324/1536 chars, 56 lines) | chat(1594/1800, claude-md 1944/2200)"
+ },
+ "package_check": {
+  "status": 0,
+  "output": "OK standalone \"model-router\" (195/200 desc chars, 62/<500 lines, 2450/<5000 est. tokens, 5/200 files, 52354 bytes); OK plugin (2 skills, 7 camelCase agents); VERIFIED in-memory ZIP model-router/ (5 entries, 52354 -> 20574 bytes, sha256:0f66e96648c1)"
+ }
 }

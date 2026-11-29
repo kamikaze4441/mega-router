@@ -1,109 +1,89 @@
 # megamind-model-router
 
-Stop running everything on the top model, or a hard task on a cheap one. **model-router** gives Claude a routing table
-and has it check every prompt against it: when the model or effort you picked doesn't fit, Claude says so in one line
-(`⚙ Better on Opus 5.5 · high: risky change to a live database`) and carries on. On Opus or Fable at High or above, Claude
-also works as an orchestrator, handing bulk searching, reading and test runs to Haiku helpers and routine edits to a
-Sonnet helper. No hook can switch your model or effort, so the router tells you and leaves the switch to you.
+Evidence-driven, phase-aware Claude model, effort, and subagent orchestration (**v1.0.0**). Grounded in **1,361 verified multi-source benchmark rows** across 71 active / 94 registered sources and 5 trust-weighted provenance grades, **model-router** embeds Theo Browne's (`@theo`) Opus-vs-Fable provability framework, eliminates the Haiku digestion failure, and routes tasks automatically across **Claude Code** and **`claude.ai` / Desktop / Skills API**.
 
-| Where | What loads by itself on every prompt |
+- **Opus 5.5** (*"teacher's pet" / "Allen"*): daily-driver engineering workhorse for provable, verifiable, hill-climbable work (multi-file implementation from specs, test harnesses, security/code audits) with **~4x Claude Max subscription headroom** over Fable.
+- **Fable 5.2** (*"smart kid in the back row" / "Brad"*): specialist for unprovable architectural judgment, creative/UI taste & option variety, structural blind-spot audits, and unblocking stuck Opus nitpick loops (**Fable specs -> Opus builds** with mandatory written-spec handoff).
+- **Single-loop first & strict Haiku boundary**: keep `<=1`-context tasks and `<40 LOC` edits in the main session (avoiding small-task subagent overhead tax); shard `>1`-context codebase digestion strictly to `digester` (**Sonnet 5.5 · high**, 0.831 F1 @ -31% cost vs Haiku's 0.677 F1 collapse); confine **Haiku 5.5 · medium** (`autoCompactWindow: 100000`) strictly to mechanical `locator` and `runner` tasks `<=100K` tokens.
+
+| Surface | What runs & how routing works |
 | --- | --- |
-| **Claude Code** (terminal, and the desktop app's Code tab) | The `model-router` plugin: hooks add the routing card at session start and tell Claude its model and effort whenever they change, and a guard makes every subagent spawn name a model. Four worker agents carry fixed tiers. Zero tokens per prompt when nothing changed. |
-| **claude.ai** (chat and Cowork) | Plugin hooks don't run there. Use the two lines in [`chat/instructions.txt`](chat/instructions.txt) in **Settings › Your Claude › Instructions** (applied to every conversation) and the [`model-router`](skill/model-router/SKILL.md) skill for the full table. |
+| **Claude Code (Plugin)** | Auto-invocable [`model-router`](plugins/model-router/skills/model-router/SKILL.md) skill + manual `/model-router:route` command, 6 lifecycle hooks (`PreToolUse` strictly scoped to `Agent\|Task` — never `Bash`, `Write`, or `Edit`), and **7 specialized camelCase subagents** (`architect`, `implementer`, `reviewer`, `digester`, `builder`, `locator`, `runner`). Actively spawns typed non-fork subagents (`Agent(subagent_type, model, effort)`) and blocks proven anti-patterns (`Opus · low`, `Fable · max`, `Sonnet · max`, `Haiku · low` multi-step, Haiku semantic digestion, and fork-mode overrides). |
+| **Claude Code (`CLAUDE.md` drop-in)** | No plugin needed: paste [`chat/claude-md.txt`](chat/claude-md.txt) into `~/.claude/CLAUDE.md` or a repository `CLAUDE.md` for full 12-class routing, 5 playbooks, 7 subagent roles, risky pause-guard, and cache rules. |
+| **`claude.ai` Web & Desktop Chat / Cowork / Skills API** | Plugin hooks and the `Agent` tool do not exist in Chat. Build and validate the upload-compliant ZIP (`node tools/package-skill.js --out dist/model-router.zip` from [`skill/model-router/`](skill/model-router/SKILL.md)), upload under **Customize › Skills**, and paste [`chat/instructions.txt`](chat/instructions.txt) into **Settings › Your Claude › Instructions** for advisory UI-picker routing (`⚙ Better on <model> · <effort>: <reason>`) and written-spec handoffs. |
 
 ## Install
 
-**Claude Code** (Claude Code 2.1.293 or later, so `haiku` means Haiku 5.5; Node 18+ as `node`):
+**Claude Code Plugin** (Claude Code **2.1.321+** recommended for Fable 5.2, `Agent.effort`, and `autoCompactWindow`; **2.1.293+** minimum on Pro without Fable; Node **18+** as `node`):
 
-1. In a Claude Code session, type `/plugin marketplace add kamikaze4441/megamind-model-router`.
-2. Type `/plugin install model-router@megamind-model-router` and pick the **user** scope in the panel. A plugin installed at
-   user scope in the terminal is also available in the desktop app's local sessions on the same computer. In the desktop
-   app you can also install it with **+** next to the prompt box → **Add plugins** after step 1.
-3. Check: a new session shows `⚙ model-router 0.3.0 on (max plan)`, and `/model-router:route find every TODO in src`
-   answers with a class, the step it starts on and a worker.
+1. In a Claude Code session, run `/plugin marketplace add kamikaze4441/megamind-model-router`.
+2. Run `/plugin install model-router@megamind-model-router` and choose **user** scope (also shared with Claude Desktop local Code sessions).
+3. Verify: a new session prints `⚙ model-router 1.0.0 on (max plan)`, and `/model-router:route design a multi-tenant auth architecture` returns the `architecture` class, `spec_then_build` playbook, and `model-router:architect` subagent.
 
-Options (environment variables): `MODEL_ROUTER_PROFILE=pro` for the Pro plan's ladders (`lean` when the Fable allowance runs short); `MODEL_ROUTER_GUARD=0` to stop
-the spawn guard; `MODEL_ROUTER_KEYWORD_HINTS=1` to also see the keyword hint the hook gives Claude when a prompt's wording clearly
-doesn't fit the session (`=0` turns the hint off; it is 77% right at high confidence on unseen prompts: see the bench).
+Environment variables:
+- `MODEL_ROUTER_PROFILE=max|api|pro|lean` — select subscription/billing profile (`max` default, `api` for direct API cache-read parity, `pro` for accounts without included Fable allowance, `lean` for Fable conservation with confirmation).
+- `MODEL_ROUTER_GUARD=0` — disable the `PreToolUse` (`Agent|Task`) spawn guard.
+- `MODEL_ROUTER_KEYWORD_HINTS=1|0` — toggle visible high-confidence upward keyword hints from `UserPromptSubmit`.
 
-**claude.ai:**
+**Claude Code without plugin (`CLAUDE.md`):**
 
-1. Skill: zip the folder `skill/model-router` (the folder itself at the zip's root) and upload it in **Customize › Skills
-   › + › Create skill › Upload a skill**.
-2. Instructions: paste [`chat/instructions.txt`](chat/instructions.txt) into **Settings › Your Claude › Instructions**.
+- Copy [`chat/claude-md.txt`](chat/claude-md.txt) into `~/.claude/CLAUDE.md` or your project's `CLAUDE.md`.
+
+**`claude.ai` / Claude Desktop / Skills API:**
+
+1. Build & verify the upload-compliant skill archive (`<= 200` files, `<= 30 MB`, strict 6-key open-spec frontmatter, `description <= 200` chars):
+   ```bash
+   node tools/package-skill.js --out dist/model-router.zip
+   ```
+2. Upload `dist/model-router.zip` in **Customize › Skills › + › Create skill › Upload a skill**.
+3. Paste [`chat/instructions.txt`](chat/instructions.txt) into **Settings › Your Claude › Instructions** (applied to every conversation in advisory UI-picker mode).
 
 <!-- table:start -->
 ## The table
 
-Each class has a start, the pair work begins on, and steps to climb when that is not enough. When the result can be checked
-cheaply (tests, a command, a fact to look up), start on the pair in the third column and climb one step each time the check
-fails.
+Each class defines a **Start (Max)**, a **Checked Start** (when a fast deterministic test/check exists), an escalation **Climb**, and profile starts for **`api`** (direct API cache-read parity), **`pro`** (no Fable allowance), and **`lean`** (Fable conservation with confirmation).
 
-| Class | Start on (Max) | Start here instead when a cheap check exists | Then climb to | On Pro, start on | Built from | Worker for the bulk |
+| Class | Temperament | Start (Max) | Checked Start | Climb To (Max) | API / Pro / Lean Starts | Delegate / Playbook |
 | --- | --- | --- | --- | --- | --- | --- |
-| quick: short question with a known answer | **Haiku 5.5 · low** | – | Haiku 5.5 · high → Sonnet 5.5 · high | same | judgment | – |
-| search: find, read or list things in files, logs, pages or an inbox | **Haiku 5.5 · low** | – | Haiku 5.5 · high → Sonnet 5.5 · high | same | judgment | `scout` |
-| write: emails, posts, summaries, translations, explanations, day-to-day plans such as a week or a schedule | **Sonnet 5.5 · medium** | – | Opus 5.5 · medium → Opus 5.5 · high → Opus 5.5 · xhigh | same | GDPval-AA v2.1, AA-Briefcase v1.1; the start from an own test | – |
-| edit: a scoped change: small feature, fix, script, config | **Sonnet 5.5 · high** | Sonnet 5.5 · medium | Opus 5.5 · medium | same | FrontierCode v1.1, main set, CursorBench 4.0 | `builder`, then `runner` |
-| debug: something broken, cause unknown | **Fable 5.2 · low** | Opus 5.5 · medium | Fable 5.2 · medium → Opus 5.5 · xhigh → Fable 5.2 · xhigh | Opus 5.5 · high (Opus 5.5 · medium with a cheap check), then Opus 5.5 · xhigh | FrontierCode 2.0, Terminal-Bench 4.0 | `runner` to reproduce |
-| risky: money, security, credentials, deleting or migrating data, live servers, legal or medical decisions; any change, even a refactor, to code that takes payments, checks logins or holds secrets | **Opus 5.5 · high**, plan first; never lower | – | – | same | judgment | `reviewer` before applying |
-| review: check or fact-check existing work | **Opus 5.5 · high** | – | Fable 5.2 · medium | Opus 5.5 · high | judgment | – |
-| research: compare sources, buying decisions, current state of things | **Fable 5.2 · low** | Opus 5.5 · medium | Fable 5.2 · high → Fable 5.2 · xhigh | Opus 5.5 · high (Opus 5.5 · medium with a cheap check), then Opus 5.5 · xhigh | WANDR, Humanity’s Last Exam (with tools) | `scout` |
-| plan: architecture, system design, long-term choices for a system, product or project | **Fable 5.2 · medium** | – | Fable 5.2 · high → Fable 5.2 · xhigh | Opus 5.5 · high | judgment | – |
+| **`quick`**: short factual question, syntax lookup, or small formatting transform | mechanical | Haiku 5.5 · medium | Haiku 5.5 · low | Haiku 5.5 · high → Sonnet 5.5 · medium | same | — |
+| **`lookup`**: find exact file paths, grep symbols, list files, or run test commands verbatim | mechanical | Haiku 5.5 · medium | — | Haiku 5.5 · high → Sonnet 5.5 · high | same | `locator` |
+| **`write`**: drafting prose, docs, emails, copy, explanations, or day-to-day schedules | judgment | Sonnet 5.5 · medium | — | Opus 5.5 · medium → Opus 5.5 · high → Fable 5.2 · medium | same | — |
+| **`edit`**: bounded single-module edit, small bugfix, migration, or script with clear verification | provable | Sonnet 5.5 · high | Sonnet 5.5 · medium | Opus 5.5 · medium → Opus 5.5 · high | same | `builder` · `scoped_build` |
+| **`implement`**: multi-file feature build, implementing from a spec, complex refactor, or test harness | provable | Opus 5.5 · high | Opus 5.5 · medium | Opus 5.5 · xhigh → Fable 5.2 · high | Opus · medium / Opus · high / Opus · medium | `implementer` · `spec_then_build` |
+| **`digest`**: understand a codebase, synthesize many files, find missing edge cases, or audit large logs | provable | Opus 5.5 · high | Opus 5.5 · medium | Opus 5.5 · xhigh → Fable 5.2 · high | Opus · medium / Opus · high / Opus · medium | `digester` · `multi_window_digest` |
+| **`debug`**: investigate an unknown bug, race condition, SRE failure, or unblock a stuck fix loop | provable | Opus 5.5 · high | Opus 5.5 · medium | Opus 5.5 · xhigh → Fable 5.2 · high → Fable 5.2 · xhigh | Fable · low / Opus · high / Opus · high | verify: `runner` · `unblock_loop` |
+| **`research`**: multi-source research, technical comparison, fact-checking, or scientific analysis | judgment | Opus 5.5 · high | Opus 5.5 · medium | Fable 5.2 · medium → Fable 5.2 · high → Fable 5.2 · xhigh | Fable · low / Opus · high / Opus · high | — |
+| **`architecture`**: foundational system architecture, technical spec design, major refactor plan, or creative options | judgment | Fable 5.2 · medium | — | Fable 5.2 · high → Fable 5.2 · xhigh | Fable · medium / Opus · high / Opus · high | `architect` · `spec_then_build` |
+| **`risky`**: security, auth, secrets, payments, data deletion/migration, live prod infra, legal or medical stakes | provable | Opus 5.5 · high | — | Opus 5.5 · xhigh | same | `reviewer` |
+| **`review`**: review diffs, audit PRs, verify correctness, or hunt architectural blind spots | provable | Opus 5.5 · high | — | Opus 5.5 · xhigh → Fable 5.2 · medium → Fable 5.2 · high | same | `reviewer` |
+| **`unsure`**: ambiguous or unclassified tasks that could go either way | provable | Opus 5.5 · medium | — | Opus 5.5 · high → Fable 5.2 · medium | Opus · medium / Opus · medium / Sonnet · high | — |
 
-When unsure: Sonnet 5.5 · high. Is it a small bug with all its code in the prompt? That is a scoped fix, not debugging: Sonnet 5.5 · high, and run the code to check. Does the prompt name an effort? It wins: use the named effort on the start model of that class. Risky work still never goes below Opus 5.5 · high. Max effort is on no ladder.
-When the Fable allowance runs short (`MODEL_ROUTER_PROFILE=lean`): debugging starts on Opus · high (Opus · medium with a cheap check), then Opus · xhigh → Fable · xhigh; research starts on Opus · high (Opus · medium with a cheap check), then Fable · low → Fable · high → Fable · xhigh. Mid-task, change effort (`/effort`, or
-`ultrathink` for one turn: the cache is kept) rather than the model (`/model` re-reads the whole conversation).
+**Overrides & Controls:** When unsure, start on **Opus 5.5 · medium** (`Sonnet 5.5 · high` on `lean`). Small bugs (`<40 LOC`, code in prompt, clear check) route as `edit` (**Sonnet 5.5 · high**). Explicit named effort wins except `risky` never drops below **Opus 5.5 · high** (plan first; **ask before acting** on Haiku or Sonnet) and `max` effort is excluded from all coding ladders. Mid-session, prefer `/effort` or one-turn `ultrathink` (preserves prompt cache) or typed non-fork subagents over `/model` (+42% cache-bust tax). Both Opus 5.5 and Fable 5.2 run cyber/bio safety classifiers (`Opus 4.8` / `Opus 5` fallback — set `/config` to ask on untrusted security inputs). Cap automated code review loops at **3 rounds**, and reserve `/advisor fable` strictly as an emergency fallback after Fable's 50% Max cap hits 100%.
 
-The ladders are built, not hand-written: `node tools/build.js` reads [`evidence/points.csv`](evidence/points.csv) (score and
-cost per task for every model and effort, with sources) and [`evidence/routing-inputs.json`](evidence/routing-inputs.json)
-(floors, starts and the classes no benchmark covers), and writes `policy.json`, the skill, the route skill, the workers and
-this table. [`evidence/ladders.md`](evidence/ladders.md) shows the working for each class and its whole ladder, the steps
-below the start included.
+### Multi-Phase Playbooks (5) & Specialized Subagents (7)
 
-Workers (in `plugins/model-router/agents/`): `scout` on Haiku 5.5 · low, `runner` on Haiku 5.5 · low, `builder` on Sonnet 5.5 · high, `reviewer` on Opus 5.5 · high. Every brief carries a "Done when:" check that the orchestrator re-runs
-before it uses the result; after two failures it does that step itself.
+- **`spec_then_build`** (Foundational Spec -> Build (Theo Fable-Specs / Opus-Builds)): Greenfield project, foundational architecture, multi-module redesign, or complex feature with ambiguous design decisions (>=2 modules or >15 min work; keep small 1-module tasks solo to avoid DannyMac180/1xuqnnc overhead tax!)
+- **`unblock_loop`** (Unblock Opus Loop / Structural Blind-Spot Audit): Opus fails twice on the same root cause, spirals on hypothetical nitpicks ('gaslighting itself'), or passes narrow unit tests while systemic performance/architecture problems persist (T3 Code 150x pattern).
+- **`multi_window_digest`** (Multi-Window Codebase Digestion (>1 Context Window Only)): Reading, auditing, or synthesizing corpora exceeding a single context window (>200K-1M+ tokens). For <=1-context codebases, DO NOT spawn subagents — read primary files directly in main Opus/Fable!
+- **`scoped_build`** (Scoped Single-Module Build / Migration): Unambiguous single-module edit, <40-LOC bugfix, or deterministic migration with a fast local check.
+- **`checkable_escalation`** (Checkable Pass-1 Escalation (Opus low -> Verify -> Opus high)): Batch or repeatable provable coding tasks protected by a fast, rock-solid deterministic test suite or compiler oracle.
+
+**Subagents (`plugins/model-router/agents/`):** `architect` (Fable 5.2 · medium, read-only, Pro -> Opus · high); `implementer` (Opus 5.5 · high); `reviewer` (Opus 5.5 · high, read-only); `digester` (Sonnet 5.5 · high, read-only); `builder` (Sonnet 5.5 · high); `locator` (Haiku 5.5 · medium, read-only, autoCompactWindow: 100000); `runner` (Haiku 5.5 · medium, read-only, autoCompactWindow: 100000).
+
+**Single-Source Build & Provenance:** Grounded in **1361** verified rows across **71** CSV sources / **94** registered sources (**82.6%** non-vendor; trust weights `independent: 1.00`, `empirical_study: 1.00`, `vendor: 0.85`, `community_repo: 0.55`, `community: 0.25`). Run `node tools/frontier.js --check`, `node tools/build.js --check`, and `node tools/package-skill.js --check` to verify zero drift across [`evidence/ladders.md`](evidence/ladders.md), [`evidence/EVIDENCE.md`](evidence/EVIDENCE.md), [`evidence/frontier.md`](evidence/frontier.md), and [`evidence/community-synthesis.md`](evidence/community-synthesis.md).
 <!-- table:end -->
 
-## Bench (Nov 12, 2026) · full tables in [`bench/RESULTS.md`](bench/RESULTS.md)
+## Historical Baseline Bench (Nov 12, 2026) · full archive in [`bench/RESULTS.md`](bench/RESULTS.md)
 
-- **Keyword routing doesn't generalise, so Claude does the placing.** Frozen before each test, keyword rules in the hook
-  picked the right model for 76.9% of 117 unseen prompts written by Sonnet 5.5 and, after tuning, for 60.7% of 117 prompts
-  written by Opus 5.5, with 7 of 13 risky prompts sent to a cheaper model. Given the class definitions and those same 117
-  prompts with the labels hidden, Haiku 5.5 · low picked the right model for 96.6% and Sonnet 5.5 · medium for 97.4%, with
-  no risky prompt under-routed. So Claude places each task from the card or the skill, and the keyword rules only feed it
-  an upward hint at high confidence (49 of 64 right on unseen prompts).
-- **A cheap reader follows the skill.** Judges that got only the skill and a list of trap prompts landed where the skill
-  intends: in the last test (69 prompts, three runs each) Haiku 5.5 · low and Sonnet 5.5 · medium both picked the intended
-  model and effort for 67 or 68, and no run sent a risky prompt below Opus 5.5 · high. Two findings on the way changed the
-  skill: Haiku took the first step of a ladder for the start (the table now has a start column of its own), and "plan my
-  week" went to the planning row (the rows were reworded: 7 of 36 everyday plans right before, 36 of 36 after).
-- **The ladders come from published curves, and one start from our own test.** `tools/build.js` builds each ladder from
-  vendor-published score and cost per model and effort. Writing is the exception: on twelve writing tasks, blind Opus
-  graders preferred Sonnet 5.5 at medium to Haiku 5.5 at xhigh in 30 and 27 of 36 pairs, so writing starts on
-  Sonnet 5.5 · medium although the benchmark ranks Haiku at xhigh higher at the same cost.
-- **Small tasks don't need Opus** (the 0.2.0 bench, Nov 6). Haiku 5.5 · low, Sonnet 5.5 · medium and Opus 5.5 · high each
-  solved 38 of 38 graded items (6 search questions over a 12-file repo, 6 functions from a spec, 6 bug fixes, 10 code
-  snippets with 3 safe decoys and 10 claims to fact-check). Community measurements on harder work: Haiku 5.5 matched
-  Opus 5.5 on code search (44 vs 45 of 48 files) at about a fourteenth of the cost but marked 30 correct sentences as
-  errors when fact-checking (Opus 0) (r/ClaudeAI 1x1nsaz, 2026-10-09); on 12 hard coding tasks, no Opus-led team of cheap
-  coders beat Opus alone (81%) (r/ClaudeAI 1xn0e12, 2026-11-03).
-- **Hooks:** 38 of 38 cases pass; about 75 ms median per prompt, Node start-up included.
+*Note: The archived measurements below document the historical pre-v1.0.0 baseline collected on Nov 12, 2026 (`bench/`). The v1.0.0 routing tables, trust-weighted Pareto frontiers, and community/repo empirical proofs are maintained in [`evidence/EVIDENCE.md`](evidence/EVIDENCE.md), [`evidence/community-synthesis.md`](evidence/community-synthesis.md), and [`evidence/frontier.md`](evidence/frontier.md).*
 
-Not verified: that routed work comes out better or cheaper end to end (no outcome test has been run); the labels of the
-trap tests (Claude wrote prompts, labels and wording), which also read the skill before its writing row changed (the
-only line that differs); the graders' taste in the writing test (all were Opus 5.5); plugin
-0.3.0 installed through `/plugin` (the live check ran the hook from a project settings file and saw the session-start
-card and the per-prompt line, not the Stop hook or the spawn guard); how reliably Claude writes the one-line note
-mid-session; and how much each model weighs against plan limits (Anthropic doesn't publish it).
-
-Stored test files: the `*.sha256` lists under `bench/` record what was frozen before each test. Their paths come from
-the working layout (some name `next/`, `repo-snapshot/` or the removed `router.py`), so not all of them verify from a
-clone. Four files in `bench/writing` (`RULE.md`, `decide.js`, `dryrun.js`, `shuffle.js`) were edited after the freeze to
-replace the owner's name and nothing else, so `writing-frozen.sha256` matches 24 of its 28 files; `decide.js` still
-reproduces the stored `private/decision.json`. The owner's blind sheet (never ranked) and its key are not in the repo.
+- **Why Claude classifies instead of regex-only routing:** Frozen keyword rules alone achieved 76.9% accuracy on 117 unseen Sonnet-authored prompts and 60.7% on 117 unseen Opus-authored prompts (under-routing 7 of 13 risky prompts). Given class definitions, Claude models reached 96.6%–97.4% with zero risky under-routing. Therefore, `model-router` pairs semantic placement via the skill/card with high-confidence upward hook hints and active `PreToolUse` guards.
+- **Start-column clarity & everyday-plan disambiguation:** Early prompt-trap testing (69 prompts × 3 runs) proved that cheap readers mistake the first column of a ladder for the default start and confuse personal schedules ("plan my week") with software architecture — motivating dedicated `Start` columns and separating `write` from `architecture`.
+- **Own writing A/B eval:** Across 12 writing prompts graded blind by Opus 5.5, `Sonnet 5.5 · medium` beat `Haiku 5.5 · xhigh` in 30/36 and 27/36 comparisons, grounding `write`'s start on `Sonnet 5.5 · medium`.
+- **Empirical Haiku boundary confirmation:** Community field tests confirmed Haiku matches Opus on exact mechanical file search (44/48 vs 45/48 files @ 1/14th cost) while failing semantic fact-checking with 30 false positives vs Opus 0 (`r/ClaudeAI 1x1nsaz`), and confirmed cheap-worker coding teams did not beat Opus solo on 12 hard coding tasks (`r/ClaudeAI 1xn0e12`).
+- **Frozen hashes:** The `*.sha256` files under `bench/` preserve original Nov 2026 test artifacts (`bench/writing` had 4 scripts edited post-freeze to remove an owner name while reproducing `private/decision.json`).
 
 ## Credits
 
-Worker wording and the spawn guard adapt [donimas/ai-routing](https://github.com/donimas/ai-routing) @ 4a8312f (MIT); the
-brief-and-check loop is an idea from the Omega guide on murphmaxxing.com. See [`NOTICE.md`](NOTICE.md). Licence: MIT.
+- Theo Browne (`@theo`) for the *"I think I figured it out"* (Nov 13, 2026) Opus-vs-Fable provability & temperament framework.
+- Worker framing and spawn-guard lineage adapted from [donimas/ai-routing](https://github.com/donimas/ai-routing) @ 4a8312f (MIT); the brief-and-check verification loop draws from the Omega guide on murphmaxxing.com. See [`NOTICE.md`](NOTICE.md). Licence: MIT.

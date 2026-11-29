@@ -1,7 +1,7 @@
 {
   "name": "model-router",
-  "version": "0.3.0",
-  "description": "Gives Claude a routing card so it checks every prompt against the right model and effort and says so in one line when they don't fit; fixed-tier worker agents; every subagent spawn must name a model.",
+  "version": "1.0.0",
+  "description": "Evidence-driven, phase-aware Claude model, effort, and subagent router with Theo's Opus-vs-Fable provability framework, 12 task classes, 5 multi-phase playbooks, 7 specialized subagents, auto-invocable + /route skills, and active PreToolUse guards.",
   "license": "MIT",
   "author": {
     "name": "kamikaze4441"
@@ -14,6 +14,7 @@
     "effort",
     "subagents",
     "orchestration",
+    "benchmarks",
     "tokens"
   ]
 }

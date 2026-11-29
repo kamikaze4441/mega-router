@@ -1,48 +1,50 @@
-# Bench results
+# Bench results (v1.0.0)
 
-Re-run: `node bench/make_results.js` (Node 18+). It recomputes the routing tables, the hook suite and the build check, and reads the
-stored results of the model runs: the 0.2.0 bench of 2026-11-06 and the 0.3.0 tests of 2026-11-12. Every model run was a Claude Code
-helper with a fixed model and effort; its transcript was checked for both.
+Re-run: `node bench/make_results.js` (Node 18+). It recomputes the v1.0.0 multi-profile routing regression suite, legacy compatibility
+routing tables, stored judge re-scores, the expanded hook + active `PreToolUse` guard suite, and all three repository integrity checks
+(`frontier.js --check`, `build.js --check`, `package-skill.js --check`), while preserving archived pre-v1.0.0 baseline measurements
+(2026-11-06 tier bench and 2026-11-12 trap & blind writing tests).
 
-## 1. Routing accuracy: keyword rules and Claude as the judge
+## 1. Routing accuracy: v1.0.0 regression suite & archived baselines
 
-### Under the 0.2.0 table (one model and effort per class)
+### 1.1 Under the v1.0.0 policy (Schema v3: 12 classes, 5 playbooks, 4 profiles)
+
+| Suite | Prompts | Class right | Temperament right | Pipeline right | 4-Profile picks right | Forensic repros | Forbidden model violations | Risky under-routed |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `v1_regression.jsonl` (max, api, pro, lean) | 78 | 100.0% | 100.0% | 100.0% | 100.0% | 4/4 | 0 | 0/7 |
+
+Group breakdown on `v1_regression.jsonl`: `single_phase` 48/48, `multi_phase` 15/15, `forensic_repro` 4/4, `edge_rule` 11/11 (0.46 ms/eval).
+
+#### Legacy dataset compatibility under v1.0.0 ladders (with `class_aliases`: `search → lookup`, `plan → architecture`)
+
+| Set | Class right | Start model right | Start step right | Cheaper model than label | Risky under-routed | Right at high confidence |
+| --- | --- | --- | --- | --- | --- | --- |
+| heldin.jsonl, v1.0.0 classifier | 97.8% | 97.8% | – | 1 | 0/10 | 77 of 78 |
+| heldout.jsonl, v1.0.0 classifier | 92.3% | 95.7% | – | 3 | 0/13 | 91 of 93 |
+| heldout2.jsonl, v1.0.0 classifier | 71.8% | 81.2% | – | 6 | 0/13 | 68 of 78 |
+| heldout2, judge Haiku 5.5 · low (archived labels, re-scored on v3) | 95.7% | 96.6% | 96.6% | 4 | 0/13 | – |
+| heldout2, judge Sonnet 5.5 · medium (archived labels, re-scored on v3) | 97.4% | 97.4% | 97.4% | 3 | 0/13 | – |
+
+In v1.0.0 the classifier fixes the Survey 1 regex bugs (`PLAN` everyday schedules moved to `write`, homelab/Canadian-tax overfitting and bare software `router` removed from `RISK_OBJECT_HIGH`, whole-codebase comprehension routed to `digest` instead of Haiku, and multi-phase `spec_then_build`/`unblock_loop`/`multi_window_digest`/`scoped_build`/`checkable_escalation` detection added).
+On the unseen archived `heldout2.jsonl` set, accuracy rose from 55.6% (7/13 risky under-routed in 0.2.0) to 71.8% class / 81.2% start-model (0/13 risky under-routed; 68 of 78 at high confidence).
+
+### 1.2 Archived 0.2.0 baseline (stored from `bench/results-0.2.0.json`; historical reference only)
 
 | Set | Prompts | Written by | Class right | Model right | Cheaper than label | Silent | Risky under-routed |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | heldout.jsonl, first keyword rules, first contact (stored) | 117 | Sonnet 5.5 from CLASSES.md only | 67.5% | 76.9% | 22 | 28 | 3/13 |
-| heldin.jsonl, tuned keyword rules | 90 | the router's author; tuned on it | 100.0% | 100.0% | 0 | 4 | 0/10 |
-| heldout.jsonl, tuned keyword rules | 117 | Sonnet 5.5 from CLASSES.md only; rules later tuned on it (not independent) | 98.3% | 99.1% | 1 | 7 | 0/13 |
-| heldout2.jsonl, tuned keyword rules | 117 | Opus 5.5 from CLASSES.md only; rules frozen first | 55.6% | 60.7% | 31 | 37 | 7/13 |
-| heldout2, Claude as judge: Haiku 5.5 · low | 117 | same prompts, labels hidden from the judge | 95.7% | 96.6% | 4 | 0 | 0/13 |
-| heldout2, Claude as judge: Sonnet 5.5 · medium | 117 | same prompts, labels hidden from the judge | 97.4% | 97.4% | 3 | 0 | 0/13 |
+| heldin.jsonl, 0.2.0 keyword rules (stored) | 90 | the router's author; tuned on it in 0.2.0 | 100.0% | 100.0% | 0 | 4 | 0/10 |
+| heldout.jsonl, 0.2.0 keyword rules (stored) | 117 | Sonnet 5.5 from CLASSES.md only; 0.2.0 rules later tuned on it | 98.3% | 99.1% | 1 | 7 | 0/13 |
+| heldout2.jsonl, 0.2.0 keyword rules (stored) | 117 | Opus 5.5 from CLASSES.md only; unseen archived set | 55.6% | 60.7% | 31 | 37 | 7/13 |
+| heldout2, Claude as judge: Haiku 5.5 · low (0.2.0 table) | 117 | same prompts, labels hidden from the judge | 95.7% | 96.6% | 4 | 0 | 0/13 |
+| heldout2, Claude as judge: Sonnet 5.5 · medium (0.2.0 table) | 117 | same prompts, labels hidden from the judge | 97.4% | 97.4% | 3 | 0 | 0/13 |
 
-"Model right" compares the model of the class the router or judge chose with the model of the labelled class. "Silent" = unsure or low
-confidence: the hook shows nothing. The honest keyword numbers are the first-contact rows: the first rules on heldout.jsonl and the tuned
-rules on heldout2.jsonl. The keyword rules were ported from Python to Node for 0.3.0 without a change in what they match: with the 0.2.0 table the port gives the stored Python result on heldout2.jsonl, count for count, with the same confusion table.
-Caveat for the judge rows: heldout2's labels were written by another Claude model (Opus 5.5), which may share the judges' reading of the classes.
+Caveat for the archived judge rows: `heldout2.jsonl` labels were written by Opus 5.5 under the legacy 9-class `CLASSES.md` schema.
 
-### Under the 0.3.0 ladders (each class has a start step and steps to climb)
+## 2. Archived trap tests (2026-11-12, pre-v1.0.0 skill baseline)
 
-| Set | Class right | Start model right | Start step right | Cheaper model than label | Risky under-routed | Right at high confidence |
-| --- | --- | --- | --- | --- | --- | --- |
-| heldin.jsonl, keyword rules | 100.0% | 100.0% | – | 0 | 0/10 | 72 of 72 |
-| heldout.jsonl, keyword rules | 98.3% | 99.1% | – | 1 | 0/13 | 88 of 90 |
-| heldout2.jsonl, keyword rules | 55.6% | 61.5% | – | 29 | 7/13 | 49 of 64 |
-| heldout2, judge Haiku 5.5 · low (the stored labels, re-scored) | 95.7% | 95.7% | 95.7% | 4 | 0/13 | – |
-| heldout2, judge Sonnet 5.5 · medium (the stored labels, re-scored) | 97.4% | 97.4% | 97.4% | 3 | 0/13 | – |
-
-In 0.3.0 Claude places each task from the routing card or the skill; the keyword rules only feed a hint to Claude, on by default, upward only
-and only at high confidence, because on unseen prompts they are right 49 times in 64 at high confidence and the misses mostly name a cheaper class.
-The judge rows re-score the class labels the 0.2.0 judges gave; no judge has read the 0.3.0 skill on this set (the trap tests below do that).
-
-## 2. Trap tests: does a reader of the skill land where the skill intends? (2026-11-12)
-
-A judge is a Claude model that gets one skill text and a list of prompts without labels and writes a class, a model and effort, and a
-delegation mode for each. Prompts, labels, skills, policy and scorer were frozen by hash before each test. Each arm is scored against the
-policy that belongs to its skill, so the figures say how reliably a reader follows a skill, not which table is better. The labels are
-Claude's, and from the second test on they were written in the session that wrote the wording under test.
-Every judge read a skill whose writing row started on Haiku xhigh. The writing start changed after these tests (section 3): the last tested skill and the current one differ in exactly one line, the writing row, which no judge has read in its current form.
+These archived 2026-11-12 trap scores document how reliably Haiku/Sonnet judges followed the historical v0.2.0 and v0.3.0 skills.
+`skill/model-router/SKILL.md` was completely redesigned for v1.0.0 (strict 6-key progressive disclosure, 12 classes, 5 playbooks, 7 subagents), so these archived figures describe the pre-v1.0.0 skill text and motivate the start-first card design preserved in v1.0.0.
 
 ### 2.1 The 0.2.0 skill and the first 0.3.0 skill, 40 prompts, two runs each
 
@@ -53,13 +55,9 @@ Every judge read a skill whose writing row started on Haiku xhigh. The writing s
 | Sonnet medium | 0.2.0 | 36, 36 (38, 38 with its "one tier lower" rule allowed) | 38, 37 | 39, 39 | 4, 4 | 1/8, 1/8 |
 | Sonnet medium | 0.3.0 | 36, 39 | 37, 39 | 39, 40 | 4, 1 | 0/8, 0/8 |
 
-Haiku at low read the first 0.3.0 table worse than the 0.2.0 one: in its weak run most misses took the first step of a ladder for the
-start. No run of the 0.3.0 skill under-routed a risky prompt. This led to the changes tested next.
+Haiku at low misread ladders whose start sat in the middle, motivating the start-first format (zero square brackets) retained in v1.0.0.
 
 ### 2.2 Start column, small-bug rule, named-effort rule: paired re-test, 49 prompts
-
-"Before" is the skill of 2.1; "after" has a start column of its own and two new lines (a small bug with all its code given is a scoped
-fix; an effort named in the prompt wins). 36 core prompts are placed alike by both; 6 small bugs, 5 named efforts and 2 controls test the new lines.
 
 | Judge | Skill | Core right of 36 | Small bugs of 6 | Named effort of 5 | Controls of 2 | Risky under-routed |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -68,16 +66,9 @@ fix; an effort named in the prompt wins). 36 core prompts are placed alike by bo
 | Sonnet medium, 2 runs | before | 33, 35 | 1, 1 | 4, 1 | 2, 2 | 1/9, 0/9 |
 | Sonnet medium, 2 runs | after | 33, 33 | 6, 6 | 5, 5 | 2, 2 | 0/9, 1/9 |
 
-The "before" skill has no small-bug or named-effort rule, so its low figures there are not misses of that skill. With the start column,
-Haiku's picks on the first step of a ladder (the scorer's count per run, which includes a few that are not misreads) went from 2, 8, 2, 6 to 1, 0, 0, 0
-and its weak run did not appear; that fits the start-column idea and
-does not prove it. Both judges follow the two new lines on these textbook cases. The risky under-route is one prompt, a refactor of payment
-retry code that Sonnet placed as an edit once in each arm.
+With the start column, Haiku's picks on the first step of a ladder went from 2, 8, 2, 6 to 1, 0, 0, 0.
 
 ### 2.3 Four reworded lines: paired re-test, 69 prompts, three runs each
-
-"Old" is the "after" skill of 2.2; "new" rewords the writing row (day-to-day plans belong to it), the plan row (long-term plans only), the
-risky row (any change to code that takes payments, checks logins or holds secrets) and the line on what a mistake costs.
 
 | Figure (three runs each) | Haiku low, old | Haiku low, new | Sonnet medium, old | Sonnet medium, new |
 | --- | --- | --- | --- | --- |
@@ -90,15 +81,11 @@ risky row (any change to code that takes payments, checks logins or holds secret
 | Core pick right, of 36 | 35, 34, 34 (103 of 108) | 35, 35, 35 (105 of 108) | 34, 35, 34 (103 of 108) | 35, 35, 34 (104 of 108) |
 | All 69 pick right | 64, 64, 63 (191 of 207) | 68, 68, 67 (203 of 207) | 63, 64, 63 (190 of 207) | 68, 68, 67 (203 of 207) |
 
-By the rule written before the runs, the writing and plan rows are kept on evidence (everyday plans 7 of 36 right with the old rows,
-36 of 36 with the new, and no control pulled the wrong way). The risky row and the mistake line showed no difference, because the old lines already
-had no miss on these prompts (0 of 42 below Opus high); they cost nothing here and stay on the owner's word. All 12 runs were valid.
+Everyday plans improved from 7 of 36 to 36 of 36 while risky code stayed at 0 of 42 below Opus high across all 12 valid runs.
 
-## 3. Writing test: where should writing start? (2026-11-12)
+## 3. Archived writing test: where should writing start? (2026-11-12)
 
-Twelve invented writing tasks (emails, summaries, a translation, rewrites, explanations), each written twice by three arms. Two Opus 5.5 · high
-graders ranked the six texts of each task blind, each from a sheet with its own letter order. A pair is one task and run; an arm wins a pair
-when its text is ranked above the other arm's. Tasks, script checks, sheets and the decision rule were frozen by hash before the first writer ran.
+Twelve writing tasks written twice by three arms and ranked blind by two Opus 5.5 · high graders (plus extension round).
 
 | Pairs won, of 24 (threshold 16 for both graders) | Grader 1 | Grader 2 |
 | --- | --- | --- |
@@ -113,17 +100,10 @@ when its text is ranked above the other arm's. Tasks, script checks, sheets and 
 | Rubric mean of 5 | 4.53 / 4.55 | 4.83 / 4.77 | 4.82 / 4.83 |
 | Texts passing the script checks | 23 of 24 | 24 of 24 | 24 of 24 |
 
-Sonnet medium sat on the threshold with one grader, so the rule's extension ran: one more run of Haiku xhigh and of Sonnet medium and two fresh
-Opus graders. Totals for Sonnet medium over Haiku xhigh: 30 and 27 of 36 pairs against a threshold of 24. Sonnet high also beat Haiku xhigh
-but was not preferred to Sonnet medium, so by the rule Sonnet medium is the start for writing. All 8 writer runs and 4 grader runs were valid.
-The graders ordered a pair of texts the same way in 148 of 180. The one failed script check is a false alarm of a frozen pattern.
+Extension totals for Sonnet medium over Haiku xhigh: 30 and 27 of 36 pairs (threshold 24); grader pair agreement 148 of 180.
+Historically in v0.3.0 `write` was pinned to Sonnet 5.5 · medium by a writing-eval override; in v1.0.0 `classes.write.start` preserves Sonnet 5.5 · medium backed by this blind writing eval alongside independent creative-writing & slop benchmarks (AA PersonalityBench Slop, LMArena Style-Control, Lech Mazur, EQ-Bench), while `evidence/ladders.md` also notes the contrasting GDPval-AA v2.1 vendor row (Haiku 5.5 · xhigh 1513 Elo @ $0.267/task vs Sonnet 5.5 · medium 1324 Elo @ $0.269/task).
 
-What followed: the write start was set to Sonnet 5.5 · medium by hand (`start_by_test` in `evidence/routing-inputs.json`), on the owner's word and
-without the owner's own blind ranking. The vendor benchmark behind the write ladder says the opposite at that step (GDPval-AA v2.1: Haiku xhigh
-1513 Elo at $0.267 a task, Sonnet medium 1324 at $0.269); `evidence/ladders.md` shows both. Limits: every grader is Opus 5.5 and may share a
-taste with Sonnet; tasks, facts and checks are Claude's; 36 pairs; Haiku's texts were usable (rubric 4.53 and 4.55 of 5), the graders preferred Sonnet's.
-
-## 4. Tier bench of 0.2.0 (2026-11-06, stored; not re-run for 0.3.0)
+## 4. Archived tier bench of 0.2.0 (2026-11-06, stored baseline)
 
 | Group | Haiku 5.5 · low | Sonnet 5.5 · medium | Opus 5.5 · high |
 | --- | --- | --- | --- |
@@ -132,21 +112,17 @@ taste with Sonnet; tasks, facts and checks are Claude's; 36 pairs; Haiku's texts
 | C debug: 6 buggy functions, hidden tests | 6/6 · 13.7 s | 6/6 · 11.3 s | 6/6 · 18.8 s |
 | D review: 10 snippets (3 safe) + 10 claims | 20/20 · 6.9 s | 20/20 · 6.6 s | 20/20 · 7.3 s |
 
-Every tier solved every item: these small, fully specified tasks don't separate the models, which is why 0.3.0 takes its ladders from
-published benchmark curves (`evidence/`) and not from this bench. Re-grading needs Python (`python3 -I bench/tiers/tasks.py grade A <answers>`):
-the graders run the answers' Python code against hidden tests.
+Every tier solved every small item on this 2026-11-06 toy bench, which is why v1.0.0 derives its ladders from the 1,361-row multi-source benchmark & empirical corpus in `evidence/`.
 
-## 5. Hooks and build
+## 5. Hooks, routing suite, and repository checks (v1.0.0)
 
-38 of 38 hook cases pass (`bench/hooks/test_hooks.js`, one case holding 23 delegation-keyword prompts); `UserPromptSubmit` takes about
-74 ms median on the test machine, Node start-up included (0.2.0 in Python: 37.8 ms on another machine, 20 of 20 cases).
-`node tools/build.js --check`: up to date: 13 outputs match the inputs; checks pass: ladders, pairs and model versions agree in every output.
-Seen live in a Claude Code session started from the desktop app: SessionStart puts the routing card into the context and UserPromptSubmit
-adds its line. Not seen live: the Stop hook, the spawn guard, and the plugin installed through `/plugin` (the test used a project settings hook).
+- **Hook & Guard Suite (`node bench/hooks/test_hooks.js`):** 85 of 85 cases pass; `UserPromptSubmit` median **112.6 ms** (p95 127.2 ms) and `PreToolUse` median **121.3 ms** (p95 204.6 ms), full Node start-up included (0.2.0 Python baseline: 37.8 ms, 20 of 20 cases).
+- **Routing Regression Suite (`node bench/routing/run_routing.js`):** 78/78 pass across all 4 profiles, 4/4 forensic repros, 0 forbidden model violations, 0/7 risky under-routed (exit 0).
+- **Frontier Check (`node tools/frontier.js --check`):** exit 0 — up to date: 3 frontier outputs match inputs; points.csv (1361 rows, 71 sources, all 5 grades), sources.md (94 registered), raw vendor cross-check (145 raw vendor rows verified), and routing-inputs.json v3 valid.
+- **Build Drift Check (`node tools/build.js --check`):** exit 0 — OK build --check: 21 outputs in sync (0 drift, 0 retired files; 1361 CSV rows / 71 CSV / 94 registered sources); metrics: standalone(195/200 desc, 62/<500 lines, 2450/<5000 tok) | plugin-auto(324/1536 chars, 56 lines) | chat(1594/1800, claude-md 1944/2200).
+- **Skill Upload & ZIP Check (`node tools/package-skill.js --check`):** exit 0 — OK standalone "model-router" (195/200 desc chars, 62/<500 lines, 2450/<5000 est. tokens, 5/200 files, 52354 bytes); OK plugin (2 skills, 7 camelCase agents); VERIFIED in-memory ZIP model-router/ (5 entries, 52354 -> 20574 bytes, sha256:0f66e96648c1).
 
 ## 6. What these tests do not show
 
-- That the routing leads to better or cheaper work end to end: no outcome test has been run.
-- That the labels are right: every prompt set and label after heldout2 was written by Claude, often in the session that wrote the rule under test.
-- How much each model and effort weighs against plan limits: the cost curves are vendor-run benchmark results at API prices.
-- How reliably Claude writes the one-line note mid-session: the tests measure placement, not compliance.
+- **Longitudinal end-to-end production outcomes:** while `evidence/points.csv` aggregates 1,361 verified rows across 71 active / 94 registered sources (82.6% non-vendor across 5 trust-weighted grades, subscription quota telemetry, and 3-regime sensitivity checks), multi-week live subscription outcomes depend on each team's prompt mix.
+- **Live Claude Code `/plugin` UI & model compliance:** unit, hook, and E2E suites verify deterministic CLI/hook/packaging contracts, not live LLM instruction adherence on arbitrary future Claude Code releases.

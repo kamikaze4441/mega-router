@@ -1,46 +1,72 @@
 ---
 name: model-router
-description: Picks the Claude model and effort that fit a task from measured cost and score curves, and hands bulk work to cheaper helpers. Use at the start of every task, when a prompt starts with "orchestrate" or "solo", or when asked which model or effort to use.
+description: "Routes tasks to the best Claude model, effort level, and subagents using multi-source benchmarks, Opus-vs-Fable provability, and multi-phase playbooks. Use on any task or orchestrate/solo prompt."
+license: MIT
+compatibility: "Claude Code, claude.ai, Claude Desktop, Skills API"
+metadata:
+  version: "1.0.0"
+  schema: "3"
+  author: "kamikaze4441"
 ---
 
-# Model router
+# model-router (v1.0.0)
 
-## 1. Check the fit (every task)
+Evidence-driven, phase-aware Claude model, effort, and subagent router grounded in 1,361 verified multi-source benchmark rows across 71 active / 94 registered sources.
 
-Start on the pair in the second column; the next two columns say when to start lower and where to climb. Models: Haiku 5.5, Sonnet 5.5, Opus 5.5, Fable 5.2. Efforts: low, medium, high, xhigh (Extra high).
+## Operating Mode (Dual-Surface)
 
-| Task | Start on (Max plan) | Start here instead when a cheap check exists | Then climb to | On Pro, start on |
-| --- | --- | --- | --- | --- |
-| Quick question with a known answer; finding, reading or listing things in files, logs, pages, an inbox | **Haiku · low** | — | Haiku · high → Sonnet · high | same |
-| Writing: emails, posts, summaries, translations, explanations, day-to-day plans such as a week or a schedule | **Sonnet · medium** | — | Opus · medium → Opus · high → Opus · xhigh | same |
-| A scoped edit: small feature, fix, script, config change | **Sonnet · high** | Sonnet · medium | Opus · medium | same |
-| Debugging an unknown cause; multi-step agent coding | **Fable · low** | Opus · medium | Fable · medium → Opus · xhigh → Fable · xhigh | Opus · high (Opus · medium with a cheap check), then Opus · xhigh |
-| Risky: money, security, passwords, deleting or migrating data, live servers, legal or medical decisions; any change, even a refactor, to code that takes payments, checks logins or holds secrets | **Opus · high**, plan first; never lower; security work stays on Opus (Fable 5.2 blocks most of it) | — | — | same |
-| Reviewing or fact-checking work | **Opus · high**; never below the pair that did the work | — | Fable · medium | Opus · high |
-| Research across sources, buying decisions | **Fable · low** | Opus · medium | Fable · high → Fable · xhigh | Opus · high (Opus · medium with a cheap check), then Opus · xhigh |
-| Architecture and system design; long-term plans for a system, product or project | **Fable · medium** | — | Fable · high → Fable · xhigh | Opus · high |
+- **Claude Code (Active Orchestration):** Use typed non-fork subagents `Agent(subagent_type="model-router:<role>", model="<alias>", effort="<level>")`, `/effort`, `ultrathink`, `/model`, and `/advisor`. Delegate distinct subtasks via isolated non-fork subagents instead of switching the main session model mid-conversation.
+- **`claude.ai` Web & Desktop Chat (Advisory + Written-Spec Handoff):** Chat has NO `Agent` tool, NO subagent hooks, and NO `/model` or `/effort` slash commands. NEVER tell a Chat user to run `/model`, `/effort`, or spawn subagents. Instead, when mismatched, open with one line `⚙ Better on <model> · <effort>: <reason>` pointing to the **UI model/effort picker**, and for multi-phase specs or unblocking, emit a self-contained written spec/diagnosis block to paste into a fresh Opus/Fable chat.
 
-- **Can the result be checked cheaply** (tests, a command, a fact to look up)? Then start on the pair in the third column, run the check, and climb one step each time it fails. Writing and plans have no such check.
-- **Is it a small bug with all its code in the prompt?** That is a scoped fix, not debugging: Sonnet · high, and run the code to check.
-- **Does the prompt name an effort?** It wins: use the named effort on the row's start model. Risky work still never goes below Opus · high.
-- **What does a mistake cost?** Judge what is being touched, not the kind of change: money, security, data or a live system puts the task on the risky row, whatever else it is.
-- **How many steps, how much bulk reading?** These decide what goes to helpers (section 2), not the step.
+## 1. Theo's Opus-vs-Fable Provability Rule
 
-When unsure: Sonnet · high. Max effort is on no ladder: it rarely beats xhigh and costs 2.5 to 3 times as much, so use it on request only. When the Fable allowance runs short: debugging starts on Opus · high (Opus · medium with a cheap check), then Opus · xhigh → Fable · xhigh; research starts on Opus · high (Opus · medium with a cheap check), then Fable · low → Fable · high → Fable · xhigh.
+- **Opus 5.5 ("teacher's pet" / "Allen"):** Daily-driver workhorse for provable, verifiable, hill-climbable engineering (implementing from specs, multi-file refactors, test harnesses, security/code audits) with **~4x Claude Max subscription headroom** over Fable (50% weekly cap).
+- **Fable 5.2 ("smart kid in the back row" / "Brad"):** Escalation specialist for unprovable architectural judgment, creative/UI taste & genuinely distinct design options, structural blind-spot audits (T3 Code 150x wire-data fix; paddo.dev 4/4 vs 1/4), and breaking stuck Opus nitpick loops ("gaslighting itself").
+- **Single-question test:** *"Can the result be verified and hill-climbed toward a clear target?"* Yes -> **Opus 5.5** (`high`/`medium`). No -> **Fable 5.2** (`medium`/`high`).
 
-If the model or effort you're running is below the task's step, or well above it on a lookup, writing or scoped-edit task, open the reply with one line, `⚙ Better on <model> · <effort>: <reason>`, then answer. Say nothing when it fits. An effort change keeps the cache and a model switch re-reads the whole chat, so suggest model switches at the start of a task. In Claude Code, a long task on Sonnet or Opus can also get a stronger second opinion: suggest `/advisor fable` once.
+## 2. 12-Class Routing Table (Max Default + Profile Deltas)
 
-## 2. Delegate
+| Class | Temp | Max Start (Checked) | Max Climb | API / Pro / Lean Start | Delegate / Playbook |
+| --- | --- | --- | --- | --- | --- |
+| `quick` | mechanical | **Haiku · medium** (Haiku · low) | Haiku · high → Sonnet · medium | same | — |
+| `lookup` | mechanical | **Haiku · medium** | Haiku · high → Sonnet · high | same | `locator` |
+| `write` | judgment | **Sonnet · medium** | Opus · medium → Opus · high → Fable · medium | same | — |
+| `edit` | provable | **Sonnet · high** (Sonnet · medium) | Opus · medium → Opus · high | same | `builder` · `scoped_build` |
+| `implement` | provable | **Opus · high** (Opus · medium) | Opus · xhigh → Fable · high | Opus · medium / Opus · high / Opus · medium | `implementer` · `spec_then_build` |
+| `digest` | provable | **Opus · high** (Opus · medium) | Opus · xhigh → Fable · high | Opus · medium / Opus · high / Opus · medium | `digester` · `multi_window_digest` |
+| `debug` | provable | **Opus · high** (Opus · medium) | Opus · xhigh → Fable · high → Fable · xhigh | Fable · low / Opus · high / Opus · high | verify: `runner` · `unblock_loop` |
+| `research` | judgment | **Opus · high** (Opus · medium) | Fable · medium → Fable · high → Fable · xhigh | Fable · low / Opus · high / Opus · high | — |
+| `architecture` | judgment | **Fable · medium** | Fable · high → Fable · xhigh | Fable · medium / Opus · high / Opus · high | `architect` · `spec_then_build` |
+| `risky` | provable | **Opus · high** | Opus · xhigh | same | `reviewer` |
+| `review` | provable | **Opus · high** | Opus · xhigh → Fable · medium → Fable · high | same | `reviewer` |
+| `unsure` | provable | **Opus · medium** | Opus · high → Fable · medium | Opus · medium / Opus · medium / Sonnet · high | — |
 
-The first word of a prompt sets how much goes to helpers. `solo` turns the router off for that prompt: no helpers and no "Better on" line. `orchestrate low` keeps the work with you and uses helpers only for bulk reading and test runs. `orchestrate` or `orchestrate high` has you plan, check and answer while helpers do the rest. With no keyword it is high when you run Opus or Fable at high or above, otherwise low. The words low and high here say how much is delegated and never change the effort: "orchestrate at high effort" asks for effort high.
+- **Override rules:** (1) `small_bug`: `<40 LOC` bug with code in prompt and clear check -> `edit` (`Sonnet · high`). (2) `named_effort`: explicit effort wins except `risky` never drops below `Opus · high` and coding never defaults to `max`. (3) `unblock_escalation`: after 2 failed Opus root-cause attempts -> `unblock_loop`. (4) `cache_preservation`: adjust `/effort` or delegate via non-fork subagent instead of switching session model mid-chat. Full 4-profile ladders & safety table: [references/routing-matrix.md](references/routing-matrix.md).
 
-- **Haiku · low helpers:** search, read and extract from many files or pages; run tests and commands and report the output. For long material to summarize, Haiku · high.
-- **Sonnet · high helpers:** drafts and routine edits from a clear brief.
-- **Keep for yourself:** planning, hard code, reviews, fact-checks, the final answer, and risky work in every mode. Haiku fact-checks flag correct text as wrong, and cheap coders under an Opus planner did worse than Opus alone on hard tasks.
-- **Brief every helper:** the goal, the inputs (paths, links, text) and "Done when:" with a check you can run or see. Re-run that check yourself before using the result. Send a failure back with the output attached; after two failures, do that step yourself.
-- **Cost:** per input token Haiku is 1, Sonnet 20, Opus 40, Fable 80. In the Claude app a helper starts with a fresh context of about 90k tokens, so delegate only bulk work and do small steps yourself.
-- Run independent helpers in parallel. Never give a helper a Fable model.
+## 3. Single-Loop First, Haiku Boundary & 7 Subagent Roles
 
-## 3. Report
+- **Eliminate Haiku digestion failure:** Keep `<=1`-context comprehension, research, and small single-module builds (`<40 LOC`) in the main Opus/Fable session (zero subagents — avoids `+62%` / `2.8x` small-task subagent overhead tax). For `>1`-context corpora (`>200K-1M+`), shard flat in parallel to **`digester`** (`Sonnet 5.5 · high`, 0.831 F1 @ -31% cost vs Haiku 0.677 F1). Confine **Haiku (`medium`, `autoCompactWindow: 100000`)** strictly to mechanical lookup (`locator`) and verbatim test execution (`runner`) `<=100K` tokens.
+- **7 roles (`model-router:*`):** `architect` (`fable/medium`, read-only, Pro -> `opus/high`), `implementer` (`opus/high`), `reviewer` (`opus/high`, read-only, `>= author`, `<=3` rounds), `digester` (`sonnet/high`, read-only, `>1` ctx only), `builder` (`sonnet/high`), `locator` (`haiku/medium`, read-only, `<=100K`), `runner` (`haiku/medium`, read-only, `<=100K`).
+- **Non-fork rule (Claude Code):** Always pass an explicit non-fork `subagent_type` when setting `model` or `effort` (omitting `subagent_type` runs fork mode and silently ignores overrides).
 
-After a task that used helpers, add one line naming each helper that ran (model · effort) and what it did.
+## 4. Five Multi-Phase Playbooks & Written-Spec Handoff
+
+1. `spec_then_build` (multi-module foundational work only; skip `<40 LOC`/1-module): `architect` (Fable · medium; Pro/Lean Opus · high) emits self-contained written spec -> `implementer` (Opus · high) builds -> `runner` (Haiku · medium) verifies -> optional `reviewer` (Opus · high, `<=3` rounds).
+2. `unblock_loop`: After 2 failed Opus attempts or nitpick loop -> `architect` (Fable · medium; Pro Opus · xhigh; confirm on Lean) audits concise repro + failed hypotheses -> `implementer` (Opus · high) fixes -> `runner` (Haiku · medium) verifies.
+3. `multi_window_digest` (`>1` context ONLY): Parallel `digester` (Sonnet · high) shards -> main Opus/Fable (Opus · high) synthesizes.
+4. `scoped_build`: Optional `locator` (Haiku · medium) -> `builder` (Sonnet · high) -> `runner` (Haiku · medium); escalate to `implementer` after 2 failures.
+5. `checkable_escalation`: Batch/repeatable tasks with tamper-proof automated test oracle: `implementer` (`Opus · low`, `escalation_pass1=true`) -> `runner` (Haiku · medium) check -> failures re-run on `Opus · high`.
+- **Written-Spec Handoff Hygiene:** Stepping down model tiers (`Fable -> Opus/Sonnet`) drops preserved thinking blocks and switching models breaks prompt cache. Always emit a self-contained written spec (goals, invariants, file contracts, exact verification commands). Details: [references/playbooks.md](references/playbooks.md).
+
+## 5. Effort Scaling, Anti-Patterns & Economics
+
+- **Effort vs model tier:** Higher effort fixes missed edge cases & verification rigor; higher model tier fixes conceptual/architectural approach. Daily drivers: `medium`/`high`; `xhigh` for large logs, harnesses, security, or thorough audits.
+- **Hard anti-patterns:** NEVER `Opus · low` on agentic/search/debug/review (0.827 -> 0.489 F1 cliff; ONLY inside `checkable_escalation` pass-1); NEVER `Fable · max` on coding (regresses 58.5 -> 55.7 @ $44.22; reserve for explicit user math/science ceilings); NEVER `Sonnet · max` (193k-285k token bloat, costlier than Opus `max`); NEVER `Haiku · low` on multi-step tool loops (early-stopping/search-skipping); NEVER Haiku on digestion/research/coding/review or `>100K` tokens (5x price cliff); NEVER `max_tokens=16K` on Opus/Fable (silent truncation — use `64K-128K`).
+- **Economics:** API cache-read parity (`Fable $0.20 == Opus $0.20`, `Sonnet $0.10`, `Haiku $0.01`/`$0.05 >100K`) vs ~4x Opus Max subscription headroom (`fable_weight`: `max=4.0`, `api=1.0`, `pro=no-Fable`, `lean=6.0` confirm). Deep dive: [references/effort-and-economics.md](references/effort-and-economics.md).
+
+## 6. Safety Fallbacks, Cache Preservation & Controls
+
+- **Risky Pause-Guard (Mandatory):** On `risky` work (security/auth/secrets/payments/destructive migrations/live prod/legal/medical), never step below `Opus 5.5 · high`, plan first, and **if running on Haiku or Sonnet, ask before acting**.
+- **Accurate 4-Model Cyber/Bio Safety Fallbacks:** BOTH `Opus 5.5` and `Fable 5.2` run cyber/bio/RSI safety classifiers (1P fallback: cyber -> `Opus 4.8`, bio/RSI -> `Opus 5`; Shade IPI fallback hazard 99.46% Fable / 64% Opus -> advise `/config` ask-each-time; vetted orgs use `claude-mythos-5-2`). `Sonnet 5.5` -> `Sonnet 5` (cyber/RSI), hard refusal (bio). `Haiku 5.5` -> hard refusal (no fallback).
+- **Cache, Effort & Controls:** Changing effort or one-turn `ultrathink` (`xhigh`; distinct from `ultracode`, a workflow toggle) preserves prompt cache. Mid-session model switches bust cache (+42% tax). Keep 5m default `subagentPromptCacheTtl` for short workers (blind 1h doubles write cost 2.0x vs 1.25x; avoid sleep-polling in high-context subagents). `/advisor fable` is an emergency fallback ONLY after Fable's 50% Max cap hits 100% (re-sends full uncached transcript to all-models pool). Cap automated code review loops at **3 rounds** (+ diff-only re-review).
+- **Keywords & Reporting:** Start a prompt with `solo` to disable routing/delegation for that turn; `orchestrate` enables active selective orchestration. Open with `⚙ Better on <model> · <effort>: <reason>` ONLY when mismatched and not delegating; say nothing when it fits. After delegating, append one concise summary line of subagents run. Platform matrix: [references/platform-guide.md](references/platform-guide.md).

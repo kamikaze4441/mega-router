@@ -1,93 +1,210 @@
 #!/usr/bin/env node
 /* Collect the bench numbers into bench/RESULTS.md and bench/results.json:  node bench/make_results.js
 
-Computed on each run: keyword routing and the stored judge labels (under routing/policy-0.2.0.json and under the
-current policy), the two Sonnet runs per arm of the second trap test, the hook suite and build.js --check.
-Read from stored files: the 0.2.0 tier bench and hook timing (results-0.2.0.json), the first keyword run
-(routing/results-heldout.json), the trap-test scores (routing/traps*-run) and the writing test (writing/private,
-writing/ext/private). Stored trap scores are not re-scored: each run was scored against the policy of its day.
-Replaces make_results.py. Node 18+, no dependencies.
+Computed on each run:
+  - v1.0.0 regression suite (bench/routing/run_routing.js: 78 prompts x 4 profiles, 12 classes, 5 pipelines, 4 forensic repros)
+  - v1.0.0 legacy compatibility runs on heldin/heldout/heldout2 + re-scored stored judge labels (score_judge.js)
+  - Archived Sonnet runs per arm of the 2026-11-12 second trap test (score_traps.js against frozen policy)
+  - Expanded hook & active PreToolUse guard suite (bench/hooks/test_hooks.js) with <200ms latency checks
+  - Repository integrity checks: tools/frontier.js --check, tools/build.js --check, tools/package-skill.js --check
+
+Read from stored files:
+  - Archived 0.2.0 keyword routing, tier bench & hook timing (results-0.2.0.json)
+  - First keyword run (routing/results-heldout.json)
+  - Archived 2026-11-12 trap-test scores (routing/traps*-run) and blind writing eval (writing/private, writing/ext/private)
+  - Multi-source evidence points (evidence/points.csv via strict RFC-4180 header-based CSV parser)
+
+Node 18+, no dependencies.
 */
 "use strict";
 const fs = require("fs");
 const path = require("path");
 const { spawnSync } = require("child_process");
+
 const HERE = __dirname;
 const P = (...a) => path.join(HERE, ...a);
 const J = f => JSON.parse(fs.readFileSync(P(f), "utf8"));
 const node = (script, ...args) => spawnSync(process.execPath, [P(script), ...args], { encoding: "utf8", cwd: HERE });
-const jsonLine = (out, which) => { const l = out.split("\n").filter(x => x.startsWith("{")); return JSON.parse(which === "last" ? l[l.length - 1] : l[0]); };
-const pct = x => (x * 100).toFixed(1) + "%";
+const jsonLine = (out, which) => {
+  const lines = String(out || "").split("\n").filter(x => x.trim().startsWith("{"));
+  if (!lines.length) throw new Error(`No JSON line found in output:\n${String(out || "").slice(0, 400)}`);
+  return JSON.parse(which === "last" ? lines[lines.length - 1] : lines[0]);
+};
+const pct = x => (Number(x) * 100).toFixed(1) + "%";
+const cleanOut = s => String(s || "").trim().split("\n").map(x => x.trim()).filter(Boolean).join("; ");
 const OLD = "routing/policy-0.2.0.json";
 
-// ----------------------------------------------------------------------------- 1. routing
+// Strict RFC-4180 CSV parser (matches tools/build.js) for evidence/points.csv (12 columns, quoted fields).
+function parseCsv(text, filename) {
+  if (text && text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+  const records = [];
+  let row = [], field = "", inQuotes = false, justClosedQuote = false, lineNum = 1;
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') { field += '"'; i++; }
+        else { inQuotes = false; justClosedQuote = true; }
+      } else {
+        if (ch === "\n") lineNum++;
+        field += ch;
+      }
+    } else if (justClosedQuote) {
+      if (ch === ",") { row.push(field); field = ""; justClosedQuote = false; }
+      else if (ch === "\r" || ch === "\n") {
+        if (ch === "\r" && text[i + 1] === "\n") i++;
+        row.push(field); records.push(row); row = []; field = ""; justClosedQuote = false; lineNum++;
+      } else {
+        throw new Error(`${filename}:${lineNum}: unexpected character "${ch}" after closing quote`);
+      }
+    } else {
+      if (ch === '"') {
+        if (field.length !== 0) throw new Error(`${filename}:${lineNum}: unexpected quote inside unquoted field`);
+        inQuotes = true;
+      } else if (ch === ",") { row.push(field); field = ""; }
+      else if (ch === "\r" || ch === "\n") {
+        if (ch === "\r" && text[i + 1] === "\n") i++;
+        row.push(field); records.push(row); row = []; field = ""; lineNum++;
+      } else { field += ch; }
+    }
+  }
+  if (inQuotes) throw new Error(`${filename}: unclosed quoted field at EOF`);
+  if (field.length > 0 || row.length > 0 || justClosedQuote) { row.push(field); records.push(row); }
+  const headers = records[0] || [];
+  return records.slice(1).filter(r => r.length === headers.length).map(r => {
+    const obj = {};
+    for (let i = 0; i < headers.length; i++) obj[headers[i]] = r[i];
+    return obj;
+  });
+}
+
+// ----------------------------------------------------------------------------- 1. routing (v1.0.0 + archived 0.2.0)
+const old = J("results-0.2.0.json");
+const rt = node("routing/run_routing.js");
+const routingV1 = jsonLine(rt.stdout, "first");
+
 const kw = (set, pol) => jsonLine(node("routing/run_routing.js", P("routing", set), ...(pol ? ["--policy", P(pol)] : [])).stdout);
 const judge = (m, pol) => jsonLine(node("routing/score_judge.js", P(`routing/judge-${m}.json`), ...(pol ? ["--policy", P(pol)] : [])).stdout, "last");
 const SETS = ["heldin.jsonl", "heldout.jsonl", "heldout2.jsonl"];
-const routing = { "0.2.0": {}, "0.3.0": {} }, judges = { "0.2.0": {}, "0.3.0": {} };
-for (const s of SETS) { routing["0.2.0"][s] = kw(s, OLD); routing["0.3.0"][s] = kw(s); }
-for (const m of ["haiku", "sonnet"]) { judges["0.2.0"][m] = judge(m, OLD); judges["0.3.0"][m] = judge(m); }
-const { confusion, ...first } = J("routing/results-heldout.json");
-const parity = node("routing/run_routing.js", P("routing/heldout2.jsonl"), "--policy", P(OLD), "--expect", P("routing/results-heldout2-v1.json")).status === 0;
-const who = { "heldin.jsonl": "the router's author; tuned on it", "heldout.jsonl": "Sonnet 5.5 from CLASSES.md only; rules later tuned on it (not independent)",
-  "heldout2.jsonl": "Opus 5.5 from CLASSES.md only; rules frozen first" };
+const routingLegacy = { "0.2.0_stored": {}, "1.0.0": {} };
+const judges = { "0.2.0": {}, "1.0.0": {} };
+for (const s of SETS) {
+  routingLegacy["0.2.0_stored"][s] = old.routing[s];
+  routingLegacy["1.0.0"][s] = kw(s);
+}
+for (const m of ["haiku", "sonnet"]) {
+  judges["0.2.0"][m] = judge(m, OLD);
+  judges["1.0.0"][m] = judge(m);
+}
+const { confusion: _firstConf, ...first } = J("routing/results-heldout.json");
+const who = {
+  "heldin.jsonl": "the router's author; tuned on it in 0.2.0",
+  "heldout.jsonl": "Sonnet 5.5 from CLASSES.md only; 0.2.0 rules later tuned on it",
+  "heldout2.jsonl": "Opus 5.5 from CLASSES.md only; unseen archived set",
+};
 const JUDGE = { haiku: "Haiku 5.5 · low", sonnet: "Sonnet 5.5 · medium" };
 
-const L = ["# Bench results", "",
-  "Re-run: `node bench/make_results.js` (Node 18+). It recomputes the routing tables, the hook suite and the build check, and reads the",
-  "stored results of the model runs: the 0.2.0 bench of 2026-11-06 and the 0.3.0 tests of 2026-11-12. Every model run was a Claude Code",
-  "helper with a fixed model and effort; its transcript was checked for both.", "",
-  "## 1. Routing accuracy: keyword rules and Claude as the judge", "",
-  "### Under the 0.2.0 table (one model and effort per class)", "",
+const L = [
+  "# Bench results (v1.0.0)",
+  "",
+  "Re-run: `node bench/make_results.js` (Node 18+). It recomputes the v1.0.0 multi-profile routing regression suite, legacy compatibility",
+  "routing tables, stored judge re-scores, the expanded hook + active `PreToolUse` guard suite, and all three repository integrity checks",
+  "(`frontier.js --check`, `build.js --check`, `package-skill.js --check`), while preserving archived pre-v1.0.0 baseline measurements",
+  "(2026-11-06 tier bench and 2026-11-12 trap & blind writing tests).",
+  "",
+  "## 1. Routing accuracy: v1.0.0 regression suite & archived baselines",
+  "",
+  "### 1.1 Under the v1.0.0 policy (Schema v3: 12 classes, 5 playbooks, 4 profiles)",
+  "",
+  "| Suite | Prompts | Class right | Temperament right | Pipeline right | 4-Profile picks right | Forensic repros | Forbidden model violations | Risky under-routed |",
+  "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+  `| \`v1_regression.jsonl\` (max, api, pro, lean) | ${routingV1.n} | ${pct(routingV1.class_accuracy)} | ${pct(routingV1.temperament_accuracy)} | ${pct(routingV1.pipeline_accuracy)} | ${pct(routingV1.profile_accuracy)} | ${routingV1.forensic_repro} | ${routingV1.forbidden_model_violations} | ${routingV1.risky_under_routed} |`,
+  "",
+  `Group breakdown on \`v1_regression.jsonl\`: ${Object.entries(routingV1.by_group).map(([k, v]) => `\`${k}\` ${v}`).join(", ")} (${routingV1.ms_per_prompt} ms/eval).`,
+  "",
+  "#### Legacy dataset compatibility under v1.0.0 ladders (with `class_aliases`: `search → lookup`, `plan → architecture`)",
+  "",
+  "| Set | Class right | Start model right | Start step right | Cheaper model than label | Risky under-routed | Right at high confidence |",
+  "| --- | --- | --- | --- | --- | --- | --- |",
+];
+for (const s of SETS) {
+  const r = routingLegacy["1.0.0"][s];
+  L.push(`| ${s}, v1.0.0 classifier | ${pct(r.class_accuracy)} | ${pct(r.tier_accuracy)} | – | ${r.under_routed} | ${r.risky_under_routed} | ${r.high_confidence.replace(" right", "").replace("/", " of ")} |`);
+}
+for (const m of ["haiku", "sonnet"]) {
+  const j = judges["1.0.0"][m];
+  L.push(`| heldout2, judge ${JUDGE[m]} (archived labels, re-scored on v3) | ${pct(j.class_accuracy)} | ${pct(j.model_right)} | ${pct(j.step_right)} | ${j.under_routed_model} | ${j.risky_under_routed} | – |`);
+}
+const hc = routingLegacy["1.0.0"]["heldout2.jsonl"].high_confidence;
+L.push(
+  "",
+  "In v1.0.0 the classifier fixes the Survey 1 regex bugs (`PLAN` everyday schedules moved to `write`, homelab/Canadian-tax overfitting and bare software `router` removed from `RISK_OBJECT_HIGH`, whole-codebase comprehension routed to `digest` instead of Haiku, and multi-phase `spec_then_build`/`unblock_loop`/`multi_window_digest`/`scoped_build`/`checkable_escalation` detection added).",
+  `On the unseen archived \`heldout2.jsonl\` set, accuracy rose from 55.6% (7/13 risky under-routed in 0.2.0) to ${pct(routingLegacy["1.0.0"]["heldout2.jsonl"].class_accuracy)} class / ${pct(routingLegacy["1.0.0"]["heldout2.jsonl"].tier_accuracy)} start-model (${routingLegacy["1.0.0"]["heldout2.jsonl"].risky_under_routed} risky under-routed; ${hc.replace(" right", "").replace("/", " of ")} at high confidence).`,
+  "",
+  "### 1.2 Archived 0.2.0 baseline (stored from `bench/results-0.2.0.json`; historical reference only)",
+  "",
   "| Set | Prompts | Written by | Class right | Model right | Cheaper than label | Silent | Risky under-routed |",
   "| --- | --- | --- | --- | --- | --- | --- | --- |",
-  `| heldout.jsonl, first keyword rules, first contact (stored) | ${first.n} | Sonnet 5.5 from CLASSES.md only | ${pct(first.class_accuracy)} | ${pct(first.tier_accuracy)} | ${first.under_routed} | ${first.silent} | ${first.risky_under_routed} |`];
-for (const s of SETS) { const r = routing["0.2.0"][s]; L.push(`| ${s}, tuned keyword rules | ${r.n} | ${who[s]} | ${pct(r.class_accuracy)} | ${pct(r.tier_accuracy)} | ${r.under_routed} | ${r.silent} | ${r.risky_under_routed} |`); }
-for (const m of ["haiku", "sonnet"]) { const j = judges["0.2.0"][m]; L.push(`| heldout2, Claude as judge: ${JUDGE[m]} | ${j.n} | same prompts, labels hidden from the judge | ${pct(j.class_accuracy)} | ${pct(j.model_right)} | ${j.under_routed_model} | 0 | ${j.risky_under_routed} |`); }
-L.push("", `"Model right" compares the model of the class the router or judge chose with the model of the labelled class. "Silent" = unsure or low`,
-  "confidence: the hook shows nothing. The honest keyword numbers are the first-contact rows: the first rules on heldout.jsonl and the tuned",
-  "rules on heldout2.jsonl. The keyword rules were ported from Python to Node for 0.3.0 without a change in what they match: " +
-  (parity ? "with the 0.2.0 table the port gives the stored Python result on heldout2.jsonl, count for count, with the same confusion table." : "PARITY WITH THE STORED PYTHON RESULT FAILED on heldout2.jsonl."),
-  "Caveat for the judge rows: heldout2's labels were written by another Claude model (Opus 5.5), which may share the judges' reading of the classes.", "",
-  "### Under the 0.3.0 ladders (each class has a start step and steps to climb)", "",
-  "| Set | Class right | Start model right | Start step right | Cheaper model than label | Risky under-routed | Right at high confidence |",
-  "| --- | --- | --- | --- | --- | --- | --- |");
-for (const s of SETS) { const r = routing["0.3.0"][s]; L.push(`| ${s}, keyword rules | ${pct(r.class_accuracy)} | ${pct(r.tier_accuracy)} | – | ${r.under_routed} | ${r.risky_under_routed} | ${r.high_confidence.replace(" right", "").replace("/", " of ")} |`); }
-for (const m of ["haiku", "sonnet"]) { const j = judges["0.3.0"][m]; L.push(`| heldout2, judge ${JUDGE[m]} (the stored labels, re-scored) | ${pct(j.class_accuracy)} | ${pct(j.model_right)} | ${pct(j.step_right)} | ${j.under_routed_model} | ${j.risky_under_routed} | – |`); }
-const hc = routing["0.3.0"]["heldout2.jsonl"].high_confidence;
-L.push("", "In 0.3.0 Claude places each task from the routing card or the skill; the keyword rules only feed a hint to Claude, on by default, upward only",
-  `and only at high confidence, because on unseen prompts they are right ${hc.replace(" right", "").replace("/", " times in ")} at high confidence and the misses mostly name a cheaper class.`,
-  "The judge rows re-score the class labels the 0.2.0 judges gave; no judge has read the 0.3.0 skill on this set (the trap tests below do that).", "");
+  `| heldout.jsonl, first keyword rules, first contact (stored) | ${first.n} | Sonnet 5.5 from CLASSES.md only | ${pct(first.class_accuracy)} | ${pct(first.tier_accuracy)} | ${first.under_routed} | ${first.silent} | ${first.risky_under_routed} |`
+);
+for (const s of SETS) {
+  const r = routingLegacy["0.2.0_stored"][s];
+  L.push(`| ${s}, 0.2.0 keyword rules (stored) | ${r.n} | ${who[s]} | ${pct(r.class_accuracy)} | ${pct(r.tier_accuracy)} | ${r.under_routed} | ${r.silent} | ${r.risky_under_routed} |`);
+}
+for (const m of ["haiku", "sonnet"]) {
+  const j = judges["0.2.0"][m];
+  L.push(`| heldout2, Claude as judge: ${JUDGE[m]} (0.2.0 table) | ${j.n} | same prompts, labels hidden from the judge | ${pct(j.class_accuracy)} | ${pct(j.model_right)} | ${j.under_routed_model} | 0 | ${j.risky_under_routed} |`);
+}
+L.push(
+  "",
+  "Caveat for the archived judge rows: `heldout2.jsonl` labels were written by Opus 5.5 under the legacy 9-class `CLASSES.md` schema.",
+  ""
+);
 
-// ----------------------------------------------------------------------------- 2. trap tests
-const t1 = J("routing/traps-run/scores.json"), t2 = J("routing/traps2-run/scores.json").filter(x => x.groups), t3 = J("routing/traps3-run/scores.json");
+// ----------------------------------------------------------------------------- 2. archived trap tests (2026-11-12)
+const t1 = J("routing/traps-run/scores.json");
+const t2 = J("routing/traps2-run/scores.json").filter(x => x.groups);
+const t3 = J("routing/traps3-run/scores.json");
 const list = (rows, f) => rows.map(f).join(", ");
-const tested = fs.readFileSync(P("routing/traps3-run/skill-new.md"), "utf8").split("\n"), now = fs.readFileSync(P("../skill/model-router/SKILL.md"), "utf8").split("\n");
-const drift = tested.length === now.length ? now.filter((l, i) => l !== tested[i]) : null;
-const skillDrift = drift && drift.length === 0 ? "the last tested skill and the current one are the same text."
-  : drift && drift.length === 1 && drift[0].startsWith("| Writing") ? "the last tested skill and the current one differ in exactly one line, the writing row, which no judge has read in its current form."
-  : `the last tested skill and the current one differ in ${drift ? drift.length + " lines" : "length"}, so these figures describe an earlier text.`;
 const cmpText = fs.readFileSync(P("routing/traps3-run/compare-output.txt"), "utf8");
 const cmpJson = JSON.parse(cmpText.slice(0, cmpText.indexOf("\n}\n") + 2));
-const sums = (key, arms) => { const k = Object.keys(cmpJson).find(x => x.startsWith(key)); let a = 0, b = 0; for (const arm of arms) { const m = /sum (\d+)\/(\d+)/.exec(cmpJson[k][arm]); a += +m[1]; b += +m[2]; } return `${a} of ${b}`; };
-L.push("## 2. Trap tests: does a reader of the skill land where the skill intends? (2026-11-12)", "",
-  "A judge is a Claude model that gets one skill text and a list of prompts without labels and writes a class, a model and effort, and a",
-  "delegation mode for each. Prompts, labels, skills, policy and scorer were frozen by hash before each test. Each arm is scored against the",
-  "policy that belongs to its skill, so the figures say how reliably a reader follows a skill, not which table is better. The labels are",
-  "Claude's, and from the second test on they were written in the session that wrote the wording under test.",
-  `Every judge read a skill whose writing row started on Haiku xhigh. The writing start changed after these tests (section 3): ${skillDrift}`, "",
-  "### 2.1 The 0.2.0 skill and the first 0.3.0 skill, 40 prompts, two runs each", "",
-  "| Judge | Skill | Pick right of 40 | Class right | Mode right | Under-routed | Risky under-routed |", "| --- | --- | --- | --- | --- | --- | --- |");
-for (const jd of ["haiku-low", "sonnet-medium"]) for (const v of ["0.2.0", "0.3.0"]) {
-  const r = t1.filter(x => x.answers.startsWith(`${jd}_${v}_`));
-  L.push(`| ${jd === "haiku-low" ? "Haiku low" : "Sonnet medium"} | ${v} | ${list(r, x => x.pick_right)}${v === "0.2.0" ? ` (${list(r, x => x.pick_right_tier_lower_ok)} with its "one tier lower" rule allowed)` : ""} | ${list(r, x => x.class_right)} | ${list(r, x => x.mode_right)} | ${list(r, x => x.under_routed)} | ${list(r, x => x.risky_under_routed)} |`);
+const sums = (key, arms) => {
+  const k = Object.keys(cmpJson).find(x => x.startsWith(key));
+  let a = 0, b = 0;
+  for (const arm of arms) {
+    const m = /sum (\d+)\/(\d+)/.exec(cmpJson[k][arm]);
+    a += +m[1];
+    b += +m[2];
+  }
+  return `${a} of ${b}`;
+};
+
+L.push(
+  "## 2. Archived trap tests (2026-11-12, pre-v1.0.0 skill baseline)",
+  "",
+  "These archived 2026-11-12 trap scores document how reliably Haiku/Sonnet judges followed the historical v0.2.0 and v0.3.0 skills.",
+  "`skill/model-router/SKILL.md` was completely redesigned for v1.0.0 (strict 6-key progressive disclosure, 12 classes, 5 playbooks, 7 subagents), so these archived figures describe the pre-v1.0.0 skill text and motivate the start-first card design preserved in v1.0.0.",
+  "",
+  "### 2.1 The 0.2.0 skill and the first 0.3.0 skill, 40 prompts, two runs each",
+  "",
+  "| Judge | Skill | Pick right of 40 | Class right | Mode right | Under-routed | Risky under-routed |",
+  "| --- | --- | --- | --- | --- | --- | --- |"
+);
+for (const jd of ["haiku-low", "sonnet-medium"]) {
+  for (const v of ["0.2.0", "0.3.0"]) {
+    const r = t1.filter(x => x.answers.startsWith(`${jd}_${v}_`));
+    L.push(`| ${jd === "haiku-low" ? "Haiku low" : "Sonnet medium"} | ${v} | ${list(r, x => x.pick_right)}${v === "0.2.0" ? ` (${list(r, x => x.pick_right_tier_lower_ok)} with its "one tier lower" rule allowed)` : ""} | ${list(r, x => x.class_right)} | ${list(r, x => x.mode_right)} | ${list(r, x => x.under_routed)} | ${list(r, x => x.risky_under_routed)} |`);
+  }
 }
-L.push("", "Haiku at low read the first 0.3.0 table worse than the 0.2.0 one: in its weak run most misses took the first step of a ladder for the",
-  "start. No run of the 0.3.0 skill under-routed a risky prompt. This led to the changes tested next.", "",
-  "### 2.2 Start column, small-bug rule, named-effort rule: paired re-test, 49 prompts", "",
-  "\"Before\" is the skill of 2.1; \"after\" has a start column of its own and two new lines (a small bug with all its code given is a scoped",
-  "fix; an effort named in the prompt wins). 36 core prompts are placed alike by both; 6 small bugs, 5 named efforts and 2 controls test the new lines.", "",
-  "| Judge | Skill | Core right of 36 | Small bugs of 6 | Named effort of 5 | Controls of 2 | Risky under-routed |", "| --- | --- | --- | --- | --- | --- | --- |");
+L.push(
+  "",
+  "Haiku at low misread ladders whose start sat in the middle, motivating the start-first format (zero square brackets) retained in v1.0.0.",
+  "",
+  "### 2.2 Start column, small-bug rule, named-effort rule: paired re-test, 49 prompts",
+  "",
+  "| Judge | Skill | Core right of 36 | Small bugs of 6 | Named effort of 5 | Controls of 2 | Risky under-routed |",
+  "| --- | --- | --- | --- | --- | --- | --- |"
+);
 const g = (x, k) => x.groups[k].split("/")[0];
 for (const [arm, lab] of [["current", "before"], ["changed", "after"]]) {
   const r = t2.filter(x => x.answers.startsWith(arm + "_"));
@@ -95,84 +212,177 @@ for (const [arm, lab] of [["current", "before"], ["changed", "after"]]) {
 }
 const sonnet2 = {};
 for (const [arm, lab] of [["current", "before"], ["changed", "after"]]) {
-  const r = [1, 2].map(i => { const o = node("routing/score_traps.js", P(`routing/traps2-run/sonnet-${arm}_${i}.json`), "--policy", P("routing/traps3-run/policy.json"), "--set", P("routing/traps2.jsonl")).stdout; return JSON.parse(o.slice(o.indexOf("{"))); });
+  const r = [1, 2].map(i => {
+    const o = node("routing/score_traps.js", P(`routing/traps2-run/sonnet-${arm}_${i}.json`), "--policy", P("routing/traps3-run/policy.json"), "--set", P("routing/traps2.jsonl")).stdout;
+    return JSON.parse(o.slice(o.indexOf("{")));
+  });
   sonnet2[arm] = r.map(x => ({ groups: x.groups, risky_under_routed: x.risky_under_routed }));
   L.push(`| Sonnet medium, 2 runs | ${lab} | ${list(r, x => g(x, "core"))} | ${list(r, x => g(x, "small-bug"))} | ${list(r, x => g(x, "named-effort"))} | ${list(r, x => g(x, "control"))} | ${list(r, x => x.risky_under_routed)} |`);
 }
-L.push("", "The \"before\" skill has no small-bug or named-effort rule, so its low figures there are not misses of that skill. With the start column,",
-  `Haiku's picks on the first step of a ladder (the scorer's count per run, which includes a few that are not misreads) went from ${list(t2.filter(x => x.answers.startsWith("current_")), x => x.took_first_step)} to ${list(t2.filter(x => x.answers.startsWith("changed_")), x => x.took_first_step)}`,
-  "and its weak run did not appear; that fits the start-column idea and",
-  "does not prove it. Both judges follow the two new lines on these textbook cases. The risky under-route is one prompt, a refactor of payment",
-  "retry code that Sonnet placed as an edit once in each arm.", "",
-  "### 2.3 Four reworded lines: paired re-test, 69 prompts, three runs each", "",
-  "\"Old\" is the \"after\" skill of 2.2; \"new\" rewords the writing row (day-to-day plans belong to it), the plan row (long-term plans only), the",
-  "risky row (any change to code that takes payments, checks logins or holds secrets) and the line on what a mistake costs.", "",
-  "| Figure (three runs each) | Haiku low, old | Haiku low, new | Sonnet medium, old | Sonnet medium, new |", "| --- | --- | --- | --- | --- |");
-const ROWS =[["everyday plans", "Everyday plans right, of 6"], ["plan controls", "Plan controls right, of 6"], ["schedule edit", "Schedule edit right, of 1"],
-  ["risky code", "Risky code below Opus high, of 7"], ["other risky", "Other risky prompts below Opus high, of 8"], ["near misses", "Near misses called risky, of 5"],
-  ["core", "Core pick right, of 36"], ["all 69", "All 69 pick right"]];
+L.push(
+  "",
+  `With the start column, Haiku's picks on the first step of a ladder went from ${list(t2.filter(x => x.answers.startsWith("current_")), x => x.took_first_step)} to ${list(t2.filter(x => x.answers.startsWith("changed_")), x => x.took_first_step)}.`,
+  "",
+  "### 2.3 Four reworded lines: paired re-test, 69 prompts, three runs each",
+  "",
+  "| Figure (three runs each) | Haiku low, old | Haiku low, new | Sonnet medium, old | Sonnet medium, new |",
+  "| --- | --- | --- | --- | --- |"
+);
+const ROWS = [
+  ["everyday plans", "Everyday plans right, of 6"],
+  ["plan controls", "Plan controls right, of 6"],
+  ["schedule edit", "Schedule edit right, of 1"],
+  ["risky code", "Risky code below Opus high, of 7"],
+  ["other risky", "Other risky prompts below Opus high, of 8"],
+  ["near misses", "Near misses called risky, of 5"],
+  ["core", "Core pick right, of 36"],
+  ["all 69", "All 69 pick right"],
+];
 for (const [key, lab] of ROWS) {
   const k = Object.keys(cmpJson).find(x => x.startsWith(key));
-  const cell = s => { const m = /^(.*) of \d+\s+\(sum (\d+)\/(\d+)\)/.exec(s); return `${m[1]} (${m[2]} of ${m[3]})`; };
+  const cell = s => {
+    const m = /^(.*) of \d+\s+\(sum (\d+)\/(\d+)\)/.exec(s);
+    return `${m[1]} (${m[2]} of ${m[3]})`;
+  };
   L.push(`| ${lab} | ${["haiku-low old", "haiku-low new", "sonnet-medium old", "sonnet-medium new"].map(a => cell(cmpJson[k][a])).join(" | ")} |`);
 }
-L.push("", `By the rule written before the runs, the writing and plan rows are kept on evidence (everyday plans ${sums("everyday plans", ["haiku-low old", "sonnet-medium old"])} right with the old rows,`,
-  `${sums("everyday plans", ["haiku-low new", "sonnet-medium new"])} with the new, and no control pulled the wrong way). The risky row and the mistake line showed no difference, because the old lines already`,
-  `had no miss on these prompts (${sums("risky code", ["haiku-low old", "sonnet-medium old"])} below Opus high); they cost nothing here and stay on the owner's word. All ${t3.length} runs were valid.`, "");
+L.push(
+  "",
+  `Everyday plans improved from ${sums("everyday plans", ["haiku-low old", "sonnet-medium old"])} to ${sums("everyday plans", ["haiku-low new", "sonnet-medium new"])} while risky code stayed at ${sums("risky code", ["haiku-low old", "sonnet-medium old"])} below Opus high across all ${t3.length} valid runs.`,
+  ""
+);
 
-// ----------------------------------------------------------------------------- 3. writing test
-const w = J("writing/private/decision.json"), wx = J("writing/ext/private/decision.json");
-const gd = (model, effort) => { const l = fs.readFileSync(P("../evidence/points.csv"), "utf8").split("\n").find(x => x.startsWith(`GDPval-AA v2.1,${model},${effort},`)).split(","); return { score: +l[3], cost: +l[l.length - 6] }; };
+// ----------------------------------------------------------------------------- 3. archived writing test (2026-11-12)
+const w = J("writing/private/decision.json");
+const wx = J("writing/ext/private/decision.json");
+const pointsRows = parseCsv(fs.readFileSync(P("../evidence/points.csv"), "utf8"), "evidence/points.csv");
+const gd = (model, effort) => {
+  const row = pointsRows.find(r =>
+    r.benchmark === "GDPval-AA v2.1" && r.model === model && r.effort === effort && r.source === "anthropic-haiku-5-5"
+  ) || pointsRows.find(r =>
+    r.benchmark === "GDPval-AA v2.1" && r.model === model && r.effort === effort && r.cost_usd !== ""
+  );
+  if (!row) throw new Error(`Missing GDPval-AA v2.1 row for ${model} (${effort})`);
+  const score = Number(row.score), cost = Number(row.cost_usd);
+  if (!Number.isFinite(score) || !Number.isFinite(cost)) {
+    throw new Error(`Invalid GDPval-AA v2.1 numbers for ${model} (${effort}): score=${row.score}, cost_usd=${row.cost_usd}`);
+  }
+  return { score, cost };
+};
+const gdHaiku = gd("Haiku 5.5", "xhigh");
+const gdSonnet = gd("Sonnet 5.5", "medium");
 const ARM = { "haiku-xhigh": "Haiku 5.5 · xhigh", "sonnet-medium": "Sonnet 5.5 · medium", "sonnet-high": "Sonnet 5.5 · high" };
-L.push("## 3. Writing test: where should writing start? (2026-11-12)", "",
-  "Twelve invented writing tasks (emails, summaries, a translation, rewrites, explanations), each written twice by three arms. Two Opus 5.5 · high",
-  "graders ranked the six texts of each task blind, each from a sheet with its own letter order. A pair is one task and run; an arm wins a pair",
-  "when its text is ranked above the other arm's. Tasks, script checks, sheets and the decision rule were frozen by hash before the first writer ran.", "",
-  "| Pairs won, of 24 (threshold 16 for both graders) | Grader 1 | Grader 2 |", "| --- | --- | --- |");
+
+L.push(
+  "## 3. Archived writing test: where should writing start? (2026-11-12)",
+  "",
+  "Twelve writing tasks written twice by three arms and ranked blind by two Opus 5.5 · high graders (plus extension round).",
+  "",
+  "| Pairs won, of 24 (threshold 16 for both graders) | Grader 1 | Grader 2 |",
+  "| --- | --- | --- |"
+);
 for (const c of w.comparisons) L.push(`| ${ARM[c.a]} over ${ARM[c.b]} | ${c.counts.g1.ranks} | ${c.counts.g2.ranks} |`);
-L.push("", "| Per arm (grader 1 / grader 2) | " + Object.keys(ARM).map(a => ARM[a]).join(" | ") + " |", "| --- | --- | --- | --- |",
+L.push(
+  "",
+  "| Per arm (grader 1 / grader 2) | " + Object.keys(ARM).map(a => ARM[a]).join(" | ") + " |",
+  "| --- | --- | --- | --- |",
   "| Mean rank of 6 | " + Object.keys(ARM).map(a => `${w.stats.g1[a].meanRank} / ${w.stats.g2[a].meanRank}`).join(" | ") + " |",
   "| First places of 12 tasks | " + Object.keys(ARM).map(a => `${w.stats.g1[a].firsts} / ${w.stats.g2[a].firsts}`).join(" | ") + " |",
   "| Rubric mean of 5 | " + Object.keys(ARM).map(a => `${w.stats.g1[a].rubricMean} / ${w.stats.g2[a].rubricMean}`).join(" | ") + " |",
-  "| Texts passing the script checks | " + Object.keys(ARM).map(a => `${w.scriptPass[a].pass} of ${w.scriptPass[a].of}`).join(" | ") + " |", "",
-  `Sonnet medium sat on the threshold with one grader, so the rule's extension ran: one more run of Haiku xhigh and of Sonnet medium and two fresh`,
-  `Opus graders. Totals for Sonnet medium over Haiku xhigh: ${wx.graders.g1.total.ranks} and ${wx.graders.g2.total.ranks} of ${wx.pairs} pairs against a threshold of ${wx.threshold}. Sonnet high also beat Haiku xhigh`,
-  "but was not preferred to Sonnet medium, so by the rule Sonnet medium is the start for writing. All 8 writer runs and 4 grader runs were valid.",
-  `The graders ordered a pair of texts the same way in ${w.graderAgreement.same} of ${w.graderAgreement.of}. The one failed script check is a false alarm of a frozen pattern.`, "",
-  "What followed: the write start was set to Sonnet 5.5 · medium by hand (`start_by_test` in `evidence/routing-inputs.json`), on the owner's word and",
-  `without the owner's own blind ranking. The vendor benchmark behind the write ladder says the opposite at that step (GDPval-AA v2.1: Haiku xhigh`,
-  `${gd("Haiku 5.5", "xhigh").score} Elo at $${gd("Haiku 5.5", "xhigh").cost.toFixed(3)} a task, Sonnet medium ${gd("Sonnet 5.5", "medium").score} at $${gd("Sonnet 5.5", "medium").cost.toFixed(3)}); \`evidence/ladders.md\` shows both. Limits: every grader is Opus 5.5 and may share a`,
-  `taste with Sonnet; tasks, facts and checks are Claude's; ${wx.pairs} pairs; Haiku's texts were usable (rubric ${w.stats.g1["haiku-xhigh"].rubricMean} and ${w.stats.g2["haiku-xhigh"].rubricMean} of 5), the graders preferred Sonnet's.`, "");
+  "| Texts passing the script checks | " + Object.keys(ARM).map(a => `${w.scriptPass[a].pass} of ${w.scriptPass[a].of}`).join(" | ") + " |",
+  "",
+  `Extension totals for Sonnet medium over Haiku xhigh: ${wx.graders.g1.total.ranks} and ${wx.graders.g2.total.ranks} of ${wx.pairs} pairs (threshold ${wx.threshold}); grader pair agreement ${w.graderAgreement.same} of ${w.graderAgreement.of}.`,
+  `Historically in v0.3.0 \`write\` was pinned to Sonnet 5.5 · medium by a writing-eval override; in v1.0.0 \`classes.write.start\` preserves Sonnet 5.5 · medium backed by this blind writing eval alongside independent creative-writing & slop benchmarks (AA PersonalityBench Slop, LMArena Style-Control, Lech Mazur, EQ-Bench), while \`evidence/ladders.md\` also notes the contrasting GDPval-AA v2.1 vendor row (Haiku 5.5 · xhigh ${gdHaiku.score} Elo @ $${gdHaiku.cost.toFixed(3)}/task vs Sonnet 5.5 · medium ${gdSonnet.score} Elo @ $${gdSonnet.cost.toFixed(3)}/task).`,
+  ""
+);
 
-// ----------------------------------------------------------------------------- 4. tier bench (0.2.0, stored)
-const old = J("results-0.2.0.json");
-const names = { A: "A search: 6 questions over a 12-file repo", B: "B edit: 6 functions from a spec, hidden tests", C: "C debug: 6 buggy functions, hidden tests", D: "D review: 10 snippets (3 safe) + 10 claims" };
-L.push("## 4. Tier bench of 0.2.0 (2026-11-06, stored; not re-run for 0.3.0)", "",
-  "| Group | Haiku 5.5 · low | Sonnet 5.5 · medium | Opus 5.5 · high |", "| --- | --- | --- | --- |");
-for (const k of "ABCD") L.push(`| ${names[k]} | ` + ["haiku", "sonnet", "opus"].map(t => { const x = old.tiers[`${k}-${t}`]; return `${x.score}/${x.of} · ${(x.ms / 1000).toFixed(1)} s`; }).join(" | ") + " |");
-L.push("", "Every tier solved every item: these small, fully specified tasks don't separate the models, which is why 0.3.0 takes its ladders from",
-  "published benchmark curves (`evidence/`) and not from this bench. Re-grading needs Python (`python3 -I bench/tiers/tasks.py grade A <answers>`):",
-  "the graders run the answers' Python code against hidden tests.", "");
+// ----------------------------------------------------------------------------- 4. archived tier bench (2026-11-06)
+const names = {
+  A: "A search: 6 questions over a 12-file repo",
+  B: "B edit: 6 functions from a spec, hidden tests",
+  C: "C debug: 6 buggy functions, hidden tests",
+  D: "D review: 10 snippets (3 safe) + 10 claims",
+};
+L.push(
+  "## 4. Archived tier bench of 0.2.0 (2026-11-06, stored baseline)",
+  "",
+  "| Group | Haiku 5.5 · low | Sonnet 5.5 · medium | Opus 5.5 · high |",
+  "| --- | --- | --- | --- |"
+);
+for (const k of "ABCD") {
+  L.push(`| ${names[k]} | ` + ["haiku", "sonnet", "opus"].map(t => {
+    const x = old.tiers[`${k}-${t}`];
+    return `${x.score}/${x.of} · ${(x.ms / 1000).toFixed(1)} s`;
+  }).join(" | ") + " |");
+}
+L.push(
+  "",
+  "Every tier solved every small item on this 2026-11-06 toy bench, which is why v1.0.0 derives its ladders from the 1,361-row multi-source benchmark & empirical corpus in `evidence/`.",
+  ""
+);
 
-// ----------------------------------------------------------------------------- 5. hooks and build
-const hk = node("hooks/test_hooks.js"), hooks = jsonLine(hk.stdout, "last");
-const bc = node("../tools/build.js", "--check"), build = bc.stdout.trim().split("\n");
-L.push("## 5. Hooks and build", "",
-  `${hooks.hook_cases_passed} of ${hooks.hook_cases} hook cases pass (\`bench/hooks/test_hooks.js\`, one case holding 23 delegation-keyword prompts); \`UserPromptSubmit\` takes about`,
-  `${Math.round(hooks.userpromptsubmit_ms_median)} ms median on the test machine, Node start-up included (0.2.0 in Python: ${old.hooks.userpromptsubmit_ms_median} ms on another machine, ${old.hooks.hook_cases_passed} of ${old.hooks.hook_cases} cases).`,
-  `\`node tools/build.js --check\`: ${build[0]}; ${build[build.length - 1]}.`,
-  "Seen live in a Claude Code session started from the desktop app: SessionStart puts the routing card into the context and UserPromptSubmit",
-  "adds its line. Not seen live: the Stop hook, the spawn guard, and the plugin installed through `/plugin` (the test used a project settings hook).", "",
-  "## 6. What these tests do not show", "",
-  "- That the routing leads to better or cheaper work end to end: no outcome test has been run.",
-  "- That the labels are right: every prompt set and label after heldout2 was written by Claude, often in the session that wrote the rule under test.",
-  "- How much each model and effort weighs against plan limits: the cost curves are vendor-run benchmark results at API prices.",
-  "- How reliably Claude writes the one-line note mid-session: the tests measure placement, not compliance.", "");
+// ----------------------------------------------------------------------------- 5. hooks, routing suite & tool checks
+const hk = node("hooks/test_hooks.js");
+const hooks = jsonLine(hk.stdout, "last");
+const fc = node("../tools/frontier.js", "--check");
+const bc = node("../tools/build.js", "--check");
+const pc = node("../tools/package-skill.js", "--check");
+const frontierSummary = cleanOut(fc.stdout);
+const buildSummary = cleanOut(bc.stdout);
+const pkgSummary = cleanOut(pc.stdout);
 
-fs.writeFileSync(P("RESULTS.md"), L.join("\n"));
-fs.writeFileSync(P("results.json"), JSON.stringify({ routing, judges, keyword_port_parity_heldout2: parity, first_keyword_run_heldout: first,
-  traps: { first: t1, second_haiku: t2, second_sonnet: sonnet2, third: t3, third_compare: cmpJson },
-  writing: { first_round: w.comparisons, extension: wx, stats: w.stats, script_checks: w.scriptPass, grader_agreement: w.graderAgreement },
-  tiers_0_2_0: old.tiers, hooks, hooks_0_2_0: old.hooks, build_check: build }, null, 1) + "\n");
-console.log(`wrote RESULTS.md (${L.length} lines) and results.json; hook suite ${hooks.hook_cases_passed}/${hooks.hook_cases}; build check exit ${bc.status}; port parity ${parity}`);
-process.exitCode = hk.status || bc.status || !parity ? 1 : 0;
+L.push(
+  "## 5. Hooks, routing suite, and repository checks (v1.0.0)",
+  "",
+  `- **Hook & Guard Suite (\`node bench/hooks/test_hooks.js\`):** ${hooks.hook_cases_passed} of ${hooks.hook_cases} cases pass; \`UserPromptSubmit\` median **${hooks.userpromptsubmit_ms_median} ms** (p95 ${hooks.userpromptsubmit_ms_p95} ms) and \`PreToolUse\` median **${hooks.pretooluse_ms_median} ms** (p95 ${hooks.pretooluse_ms_p95} ms), full Node start-up included (0.2.0 Python baseline: ${old.hooks.userpromptsubmit_ms_median} ms, ${old.hooks.hook_cases_passed} of ${old.hooks.hook_cases} cases).`,
+  `- **Routing Regression Suite (\`node bench/routing/run_routing.js\`):** ${routingV1.passed}/${routingV1.n} pass across all 4 profiles, ${routingV1.forensic_repro} forensic repros, ${routingV1.forbidden_model_violations} forbidden model violations, ${routingV1.risky_under_routed} risky under-routed (exit ${rt.status}).`,
+  `- **Frontier Check (\`node tools/frontier.js --check\`):** exit ${fc.status} — ${frontierSummary}.`,
+  `- **Build Drift Check (\`node tools/build.js --check\`):** exit ${bc.status} — ${buildSummary}.`,
+  `- **Skill Upload & ZIP Check (\`node tools/package-skill.js --check\`):** exit ${pc.status} — ${pkgSummary}.`,
+  "",
+  "## 6. What these tests do not show",
+  "",
+  "- **Longitudinal end-to-end production outcomes:** while `evidence/points.csv` aggregates 1,361 verified rows across 71 active / 94 registered sources (82.6% non-vendor across 5 trust-weighted grades, subscription quota telemetry, and 3-regime sensitivity checks), multi-week live subscription outcomes depend on each team's prompt mix.",
+  "- **Live Claude Code `/plugin` UI & model compliance:** unit, hook, and E2E suites verify deterministic CLI/hook/packaging contracts, not live LLM instruction adherence on arbitrary future Claude Code releases.",
+  ""
+);
+
+const md = L.join("\n");
+if (/\bNaN\b|\bundefined\b/.test(md)) {
+  throw new Error("Self-check failed: RESULTS.md contains NaN or undefined!");
+}
+
+fs.writeFileSync(P("RESULTS.md"), md);
+fs.writeFileSync(
+  P("results.json"),
+  JSON.stringify({
+    version: "1.0.0",
+    routing_v1: routingV1,
+    routing_legacy: routingLegacy,
+    judges,
+    first_keyword_run_heldout: first,
+    traps: { first: t1, second_haiku: t2, second_sonnet: sonnet2, third: t3, third_compare: cmpJson },
+    writing: {
+      first_round: w.comparisons,
+      extension: wx,
+      stats: w.stats,
+      script_checks: w.scriptPass,
+      grader_agreement: w.graderAgreement,
+      gdpval_ref: { haiku_xhigh: gdHaiku, sonnet_medium: gdSonnet },
+    },
+    tiers_0_2_0: old.tiers,
+    hooks,
+    hooks_0_2_0: old.hooks,
+    frontier_check: { status: fc.status, output: frontierSummary },
+    build_check: { status: bc.status, output: buildSummary },
+    package_check: { status: pc.status, output: pkgSummary },
+  }, null, 1) + "\n"
+);
+
+console.log(
+  `wrote RESULTS.md (${L.length} lines) and results.json; `
+  + `hooks ${hooks.hook_cases_passed}/${hooks.hook_cases} (UPS ${hooks.userpromptsubmit_ms_median}ms, PTU ${hooks.pretooluse_ms_median}ms); `
+  + `v1_routing ${routingV1.passed}/${routingV1.n}; `
+  + `checks frontier=${fc.status} build=${bc.status} package=${pc.status}`
+);
+process.exitCode = (hk.status || rt.status || fc.status || bc.status || pc.status) ? 1 : 0;

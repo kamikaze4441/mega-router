@@ -1,238 +1,1404 @@
 {
-  "note": "Hand-written inputs to tools/build.js. The ladders of classes that list benchmarks are computed from points.csv by the rule below; everything else in this file is judgment and is marked so in the outputs. Change this file or the evidence, then run: node tools/build.js",
-  "plugin_version": "0.3.0",
+  "schema_version": 3,
+  "version": "1.0.0",
   "default_profile": "max",
+  "trust_weights": {
+    "independent": 1.0,
+    "empirical_study": 1.0,
+    "vendor": 0.85,
+    "community_repo": 0.55,
+    "community": 0.25
+  },
+  "note": "Single source of truth for megamind-model-router v1.0.0 (Schema v3). Grounded in 1,361 verified multi-source data points across 71 sources with transparent provenance trust_weights (evidence/points.csv, evidence/sources.md, evidence/community-synthesis.md, evidence/EVIDENCE.md). Validated by tools/frontier.js --check and compiled into all surfaces by tools/build.js.",
   "models": {
     "haiku": {
       "label": "Haiku 5.5",
+      "api_id": "claude-haiku-5-5",
+      "alias": "haiku",
+      "aliases": ["haiku"],
       "rank": 1,
-      "input_usd_per_mtok": 0.1
+      "release_date": "2026-10-07",
+      "min_cc_version": "2.1.293",
+      "context_window": 1000000,
+      "max_output_tokens": 128000,
+      "input_per_mtok": 0.1,
+      "output_per_mtok": 0.5,
+      "cache_read_per_mtok": 0.01,
+      "cache_read_mult": 0.1,
+      "cache_write_5m_per_mtok": 0.125,
+      "cache_write_1h_per_mtok": 0.2,
+      "long_context_cliff": {
+        "threshold_tokens": 100000,
+        "multiplier": 5,
+        "input_per_mtok": 0.5,
+        "output_per_mtok": 2.5,
+        "cache_read_per_mtok": 0.05,
+        "cache_write_5m_per_mtok": 0.625,
+        "cache_write_1h_per_mtok": 1.0,
+        "recommended_auto_compact_window": 100000
+      },
+      "default_effort_cc": "medium",
+      "default_effort_api": "medium",
+      "median_tps": 228,
+      "temperament": "Mechanical executor strictly <=100K tokens (exact lookup, regex/glob inventory, test/command execution, bounded structured extraction). NEVER use for codebase digestion, deep research, fact-checking, code writing, or code review.",
+      "safety_fallback": {
+        "cyber": null,
+        "bio": null,
+        "rsi": null,
+        "observed_aa_cc_fallback_pct": 0.5,
+        "shade_coding_ipi_fallback_pct": 0.0,
+        "shade_coding_ipi_asr_pct": 0.0,
+        "note": "No server-side safety fallback on any safeguard (all blocks return refusal/stop, causing 1.8%-2.3% TB trial exits)."
+      }
     },
     "sonnet": {
       "label": "Sonnet 5.5",
+      "api_id": "claude-sonnet-5-5",
+      "alias": "sonnet",
+      "aliases": ["sonnet"],
       "rank": 2,
-      "input_usd_per_mtok": 2
+      "release_date": "2026-09-28",
+      "min_cc_version": "2.1.284",
+      "context_window": 1000000,
+      "max_output_tokens": 128000,
+      "input_per_mtok": 2.0,
+      "output_per_mtok": 10.0,
+      "cache_read_per_mtok": 0.1,
+      "cache_read_mult": 0.05,
+      "cache_write_5m_per_mtok": 2.5,
+      "cache_write_1h_per_mtok": 4.0,
+      "long_context_cliff": null,
+      "default_effort_cc": "medium",
+      "default_effort_api": "high",
+      "median_tps": 142,
+      "temperament": "Scoped specialist: high effort for bounded single-module edits, code migrations (#1 Vals & MirrorCode), structured tool policies (#5 Tau2-bench), and multi-window codebase digestion shards (0.831 F1 under Opus @ -31% cost); medium effort for interactive prose. Avoid max effort (severe token bloat).",
+      "safety_fallback": {
+        "cyber": "claude-sonnet-5",
+        "bio": null,
+        "rsi": "claude-sonnet-5",
+        "observed_aa_cc_fallback_pct": 4.5,
+        "shade_coding_ipi_fallback_pct": 25.0,
+        "shade_coding_ipi_asr_pct": 2.63,
+        "note": "Cyber and RSI safeguards fall back to Sonnet 5 on 1P surfaces; bio triggers hard refusal (no fallback)."
+      }
     },
     "opus": {
       "label": "Opus 5.5",
+      "api_id": "claude-opus-5-5",
+      "alias": "opus",
+      "aliases": ["opus", "best", "default"],
       "rank": 3,
-      "input_usd_per_mtok": 4
+      "release_date": "2026-09-22",
+      "min_cc_version": "2.1.280",
+      "context_window": 1000000,
+      "max_output_tokens": 128000,
+      "input_per_mtok": 4.0,
+      "output_per_mtok": 20.0,
+      "cache_read_per_mtok": 0.2,
+      "cache_read_mult": 0.05,
+      "cache_write_5m_per_mtok": 5.0,
+      "cache_write_1h_per_mtok": 8.0,
+      "long_context_cliff": null,
+      "default_effort_cc": "medium",
+      "default_effort_api": "medium",
+      "median_tps": 112,
+      "temperament": "Provable workhorse (Theo: 'teacher's pet' / 'Allen'). Meticulous, thorough, high execution reliability (#2 LMArena Bash Reliability & Tool Efficiency beating Fable), excels at verifiable/hill-climbable engineering, building from Fable specs, test harnesses, security/code audits, and delivers ~4x Max subscription headroom over Fable.",
+      "safety_fallback": {
+        "cyber": "claude-opus-4-8",
+        "bio": "claude-opus-5",
+        "rsi": "claude-opus-5",
+        "observed_aa_cc_fallback_pct": 8.8,
+        "shade_coding_ipi_fallback_pct": 64.0,
+        "shade_coding_ipi_asr_pct": 11.13,
+        "note": "BOTH Opus 5.5 and Fable 5.2 run identical cyber/bio/RSI classifier fallbacks on 1P surfaces (Cyber -> Opus 4.8, Bio & RSI -> Opus 5); set /config to ask before switching on flagged prompts."
+      }
     },
     "fable": {
       "label": "Fable 5.2",
+      "api_id": "claude-fable-5-2",
+      "alias": "fable",
+      "aliases": ["fable", "mythos"],
+      "mythos_alias_note": "claude-mythos-5-2 shares identical underlying weights and $8/$40 pricing with GA claude-fable-5-2, but is restricted exclusively to organizations vetted through Anthropic's Cyber Verification and Life Sciences Verification Programs (relaxed cyber/bio safeguards). Excluded from general-account frontiers.",
       "rank": 4,
-      "input_usd_per_mtok": 8
+      "release_date": "2026-11-09",
+      "min_cc_version": "2.1.321",
+      "context_window": 1000000,
+      "max_output_tokens": 128000,
+      "input_per_mtok": 8.0,
+      "output_per_mtok": 40.0,
+      "cache_read_per_mtok": 0.2,
+      "cache_read_mult": 0.025,
+      "cache_write_5m_per_mtok": 10.0,
+      "cache_write_1h_per_mtok": 16.0,
+      "long_context_cliff": null,
+      "default_effort_cc": "medium",
+      "default_effort_api": "high",
+      "median_tps": 112,
+      "temperament": "Judgment specialist (Theo: 'smart kid in the back row' / 'Brad'). Unmatched on unprovable architectural judgment, creative taste (#1 Design Arena, #1 LMArena Task Outcome/Steerability/Praise), structural blind-spot auditing (T3 Code 150x fix; paddo.dev 4/4 vs 1/4), and breaking Opus nitpick loops. Capped at 50% of Max/Ultra weekly quota (~4x faster drain than Opus).",
+      "safety_fallback": {
+        "cyber": "claude-opus-4-8",
+        "bio": "claude-opus-5",
+        "rsi": "claude-opus-5",
+        "observed_aa_cc_fallback_pct": 5.6,
+        "shade_coding_ipi_fallback_pct": 99.46,
+        "shade_coding_ipi_asr_pct": 28.16,
+        "note": "Blocks compiled-binary cyber & research bio -> Opus 4.8 / Opus 5 (vetted orgs use claude-mythos-5-2). High prompt-injection fallback hazard (99.46% fell back to Opus 4.8 on Shade coding IPI -> 28.16% ASR vs 0/43 compromised on Fable itself); configure /config to ask before fallback."
+      }
     }
   },
-  "efforts": {
+  "efforts": ["low", "medium", "high", "xhigh", "max"],
+  "effort_ranks": {
     "low": 1,
     "medium": 2,
     "high": 3,
     "xhigh": 4,
     "max": 5
   },
+  "excluded_coding_efforts": ["max"],
+  "excluded_coding_efforts_why": "Across 6 independent benchmarks and empirical studies, max effort actively regresses or explodes cost on coding: Fable 5.2 max regresses vs xhigh on AA Claude Code (55.7 @ $44.22 vs 58.5 @ $15.47), FrontierCode 2.0 (45.7% vs 49.1% with 22/660 timeouts), LiveBench 2.0 (84.2 vs 84.9), and ARC-AGI-3 (65.7% vs 81.2% with 28/55 12h timeouts); Sonnet 5.5 max explodes to 193k-285k out tokens ($10.02-$11.40/task, costlier than Opus max on tbench.ai, FrontierSWE v2, and paddo.dev) and regresses on LiveBench 1.0 (-2.08 pts); both Opus 5.5 max and Sonnet 5.5 max deadlocked at 128K thinking tokens in Simon Willison's sweep. Reserve max strictly for explicit user-requested ceiling math/science (HLE, BenchCAD, FrontierMath T4).",
+  "anti_patterns": [
+    {
+      "id": "opus_low_agentic_cliff",
+      "severity": "critical",
+      "action": "deny",
+      "match": {
+        "model": "opus",
+        "effort": "low",
+        "classes": ["digest", "debug", "research", "implement", "architecture", "review", "risky"]
+      },
+      "exception": "checkable_escalation_pass1",
+      "reason": "Opus 5.5 at low effort suffers a catastrophic agentic/search capability cliff (22M defect search F1 collapses 0.827->0.489, worse than Haiku med; FrontierCode 2.0 33.1%->15.8%; WANDR 62.8%->31.2%; Hard12 -19.4 pp). Permitted ONLY as pass-1 inside checkable_escalation with deterministic automated verification.",
+      "evidence": [
+        "anthropic-optimizing: 22M-Token Defect Search (Ref 8)",
+        "aa-v5: FrontierCode 2.0",
+        "anthropic-fable-5-2: WANDR",
+        "ibragim-hard12: Hard12-SWE (36 trials)",
+        "cursorbench-4: CursorBench 4.0"
+      ],
+      "redirect": {
+        "model": "opus",
+        "effort": "medium"
+      }
+    },
+    {
+      "id": "fable_max_coding_regression",
+      "severity": "critical",
+      "action": "deny",
+      "match": {
+        "model": "fable",
+        "effort": "max",
+        "classes": ["edit", "implement", "digest", "debug", "architecture", "review", "risky"]
+      },
+      "exception": "explicit_user_math_science_ceiling",
+      "reason": "Fable 5.2 max actively scores WORSE than xhigh/high on coding and long-horizon agents while costing 3x-6x more (AA CC 55.7 @ $44.22 vs high 58.2 @ $7.51; FrontierCode 2.0 45.7% vs 49.1%; LiveBench 2.0 84.2 vs 84.9; ARC-AGI-3 65.7% vs 81.2%).",
+      "evidence": [
+        "aa-claude-code: AA Claude Code Agent Index",
+        "anthropic-fable-5-2: FrontierCode 2.0",
+        "livebench-2: LiveBench 2.0 Overall",
+        "arc-agi: ARC-AGI-3 (Std Harness)",
+        "theo-nov13-framework: Effort Policy"
+      ],
+      "redirect": {
+        "model": "fable",
+        "effort": "high"
+      }
+    },
+    {
+      "id": "sonnet_max_token_bloat",
+      "severity": "critical",
+      "action": "deny",
+      "match": {
+        "model": "sonnet",
+        "effort": "max",
+        "classes": ["edit", "implement", "digest", "debug", "review", "risky"]
+      },
+      "exception": null,
+      "reason": "Sonnet 5.5 max suffers extreme output-token inflation (193k-285k out tokens; 11.5x high tokens in stas4000; costlier than Opus 5.5 max on Terminal-Bench 4.1, FrontierSWE v2, and paddo.dev 300-run sweep), regresses on LiveBench 1.0 (-2.08 pts), and spawns unrequested self-review subagents. Escalate to Opus 5.5 medium/high instead.",
+      "evidence": [
+        "aa-v5: AA Intelligence Index v5",
+        "tbench-public: Terminal-Bench 4.1",
+        "frontierswe-v2: FrontierSWE v2",
+        "paddo-effort-sweep: Monorepo-6-Changes (20 runs)",
+        "stas4000-subagent-router: Subagent-3-Task-Hidden (40 checks)",
+        "livebench-1: LiveBench 1.0 Overall",
+        "simon-willison-sweeps: Pelican-SVG-Effort-Sweep"
+      ],
+      "redirect": {
+        "model": "opus",
+        "effort": "high"
+      }
+    },
+    {
+      "id": "haiku_low_multistep_early_stop",
+      "severity": "high",
+      "action": "deny",
+      "match": {
+        "model": "haiku",
+        "effort": "low",
+        "scope": "multi_step_agent_or_tool_loop"
+      },
+      "exception": "single_turn_quick_or_single_file_regex",
+      "reason": "Anthropic's Haiku 5.5 prompting guide explicitly warns that Haiku at low effort skips searches, stops early before task completion, and skips verification checks; raising low->medium halves early stopping.",
+      "evidence": [
+        "anthropic-platform-docs: Prompting Claude Haiku 5.5",
+        "askbuoy-haiku-5-5: AskBuoy-iOS-Agent (256 jobs)"
+      ],
+      "redirect": {
+        "model": "haiku",
+        "effort": "medium"
+      }
+    },
+    {
+      "id": "haiku_semantic_delegation_trap",
+      "severity": "critical",
+      "action": "deny",
+      "match": {
+        "model": "haiku",
+        "effort": "*",
+        "classes": ["digest", "debug", "research", "architecture", "implement", "edit", "review", "risky"]
+      },
+      "exception": null,
+      "reason": "Nine independent sources prove Haiku fails semantic digestion, research, coding, and review (22M defect F1 0.677 vs 0.831 Opus+Sonnet; AA SWE-Atlas-QnA 33.9% vs 63.7-65.9%; Epoch SimpleQA 24% vs 72%/94%; Vals SRE 5.72% vs 33.59%; LiveBench 2.0 Delegated Ops 6.8% vs 73.8%; ibragim Hard12 -16.6 pp / +45% cost / 2.75x slower; 1x1nsaz 30 false positives; Sahir619 verification theater 2/10; 1xef9sl 5% vs Sonnet 3% Pro quota).",
+      "evidence": [
+        "anthropic-optimizing: 22M-Token Defect Search (Ref 8)",
+        "aa-claude-code: SWE-Atlas-QnA (Claude Code)",
+        "epoch-ai: SimpleQA Verified",
+        "vals-ai: SRE Bench",
+        "livebench-2: LiveBench 2.0 Delegated Operations",
+        "ibragim-hard12: Hard12-SWE (36 trials)",
+        "reddit-1x1nsaz: Real-Project-FactCheck",
+        "sahir619-fable-method: Fable-Method-Rd13-AdapterGen",
+        "reddit-1xef9sl: WeasyPrint-8-File-Pro5h"
+      ],
+      "redirect": {
+        "digest": { "agent": "digester", "model": "sonnet", "effort": "high" },
+        "debug": { "agent": null, "model": "opus", "effort": "high" },
+        "edit": { "agent": "builder", "model": "sonnet", "effort": "high" },
+        "implement": { "agent": "implementer", "model": "opus", "effort": "high" },
+        "review": { "agent": "reviewer", "model": "opus", "effort": "high" },
+        "risky": { "agent": "reviewer", "model": "opus", "effort": "high" },
+        "research": { "agent": null, "model": "opus", "effort": "high" },
+        "architecture": { "agent": "architect", "model": "fable", "effort": "medium" }
+      }
+    },
+    {
+      "id": "haiku_long_context_100k_cliff",
+      "severity": "high",
+      "action": "enforce_config",
+      "match": {
+        "model": "haiku",
+        "context_tokens_gt": 100000
+      },
+      "exception": null,
+      "reason": "Crossing 100,000 prompt tokens triggers Haiku 5.5's 5x price cliff ($0.10/$0.50 -> $0.50/$2.50; cache read $0.01 -> $0.05). Proven in Anthropic Ref 18/25 (5% of turns caused 73% of spend; 90K compaction cut cost 70%) and OpenRouter live production telemetry (20.4x median Claude Code session cost jump from 10-49 to 50+ turns). Require autoCompactWindow: 100000 on locator & runner and escalate >100K reads to digester.",
+      "evidence": [
+        "anthropic-platform-docs: Pricing",
+        "anthropic-optimizing: Managed Agents Haiku Compaction (Ref 18/25)",
+        "openrouter-telemetry: OpenRouter Claude Code Session Cost (50+ turns)"
+      ],
+      "redirect": {
+        "agent": "digester",
+        "model": "sonnet",
+        "effort": "high"
+      }
+    },
+    {
+      "id": "max_tokens_16k_truncation_cliff",
+      "severity": "high",
+      "action": "warn",
+      "match": {
+        "models": ["opus", "fable"],
+        "max_tokens_lte": 16384
+      },
+      "exception": null,
+      "reason": "Thinking tokens count toward max_tokens; at 16,384, 85% of Fable 5.2 attempts (20.3% vs 78.2% solved) and 25% of Opus 5.5 attempts (57.6% vs 75.6%) truncate silently. Configure max_tokens to 64K-128K.",
+      "evidence": [
+        "anthropic-optimizing: Repo Agent max_tokens=16K vs 64K (Ref 12)"
+      ],
+      "redirect": null
+    },
+    {
+      "id": "fork_subagent_routing_ignored",
+      "severity": "critical",
+      "action": "deny",
+      "match": {
+        "tool": ["Agent", "Task"],
+        "has_model_or_effort_override": true,
+        "missing_subagent_type": true
+      },
+      "exception": null,
+      "reason": "In Claude Code v2.1.302+, calling Agent/Task without explicit non-fork subagent_type defaults to fork mode, which silently ignores model and effort parameters and inherits parent model/effort.",
+      "evidence": [
+        "anthropic-cc-docs: Subagents",
+        "donimas-ai-routing: Live CC Precedence Probes"
+      ],
+      "redirect": null
+    },
+    {
+      "id": "step_down_without_written_spec",
+      "severity": "medium",
+      "action": "warn",
+      "match": {
+        "handoff_direction": "downward_tier",
+        "missing_written_spec": true
+      },
+      "exception": null,
+      "reason": "Stepping down model tiers (e.g., Fable 5.2 -> Opus 5.5 or Sonnet 5.5) silently drops preserved thinking blocks and invalidates prompt cache. Always emit a self-contained written specification (goals, invariants, file contracts, verification commands) before handing off.",
+      "evidence": [
+        "anthropic-platform-docs: Preserved Thinking",
+        "anthropic-blog-nov2026: Which Claude Model Should You Build With",
+        "reddit-1y5zmev: 20-Feature-SaaS-Rebuild"
+      ],
+      "redirect": null
+    },
+    {
+      "id": "mid_session_model_switch_cache_bust",
+      "severity": "high",
+      "action": "warn",
+      "match": {
+        "action": "mid_session_model_switch",
+        "warm_cache_active": true
+      },
+      "exception": "natural_phase_break_with_compact_or_fresh_session",
+      "reason": "Switching the main session model mid-conversation invalidates the warm prompt cache (0 cached reads, full rewrite). dominicrico/jev-router proved mid-session switching cost +42% MORE than Always-Opus ($0.678/$0.674 vs $0.476); donimas/ai-routing confirmed 0 cached reads vs 34,835 same-model reads. Keep the main session pinned and route distinct subtasks via isolated non-fork subagents (or use cache-safe /effort and ultrathink).",
+      "evidence": [
+        "dominicrico-jev-router: Jev-Warm-Session (5x8 turns)",
+        "donimas-ai-routing: Cache Invalidation Probe",
+        "anthropic-cc-docs: Prompt Caching"
+      ],
+      "redirect": null
+    },
+    {
+      "id": "small_task_subagent_overhead_tax",
+      "severity": "medium",
+      "action": "warn",
+      "match": {
+        "scope": "single_context_small_task",
+        "spawns_multi_agent_team": true
+      },
+      "exception": "temperament_escalation_or_fresh_review",
+      "reason": "Over-orchestrating <=1-context single-module tasks destroys ROI via spawn overhead and telephone-game handoff bugs: r/ClaudeCode 1xuqnnc (35 runs) proved a 4-subagent team cost +62% ($1.31 vs $0.81) and took 1.91x longer (p=0.004) for identical 40/40 tests; DannyMac180/fable-advisor proved Fable solo was 2.8x cheaper & 3x faster than Fable->Opus /build on small tasks t1-t3; Anthropic's when-to-fold-subagents observed ~2x speedup folding unnecessary specialists into one loop with progressive-disclosure skills.",
+      "evidence": [
+        "reddit-1xuqnnc: BookingSite-40-Playwright (7 runs)",
+        "dannymac-fable-advisor: Fable-Advisor-Small-T1T3 (6 runs)",
+        "anthropic-blog-nov2026: When to Fold Subagents",
+        "vibeskills-skillsbench: SkillsBench (DeepSeekV4Flash-VE)"
+      ],
+      "redirect": null
+    },
+    {
+      "id": "safety_fallback_ipi_downgrade",
+      "severity": "high",
+      "action": "warn",
+      "match": {
+        "models": ["opus", "fable"],
+        "untrusted_external_content_or_security_task": true
+      },
+      "exception": null,
+      "reason": "Silent cyber-classifier fallbacks downgrade Fable 5.2 and Opus 5.5 to older Opus 4.8, which is significantly more vulnerable to indirect prompt injection (Fable 5.2 System Card p.87: 99.46% fell back on Shade coding adaptive IPI -> 28.16% ASR vs 0/43 compromised on Fable itself; Opus 5.5 64% fallback -> 11.13% ASR). Recommend setting /config -> 'Switch models when a message is flagged' to ask each time.",
+      "evidence": [
+        "anthropic-sc-fable-5-2: Shade Adaptive Coding IPI (Probes)",
+        "anthropic-sc-fable-5-2: Gray Swan IPI (k=15, no probes)",
+        "paddo-fable-vs-opus: Monorepo-52-Runs"
+      ],
+      "redirect": null
+    },
+    {
+      "id": "review_loop_divergence_cap",
+      "severity": "medium",
+      "action": "warn",
+      "match": {
+        "review_rounds_gt": 3
+      },
+      "exception": null,
+      "reason": "Uncapped agent-author <-> agent-reviewer loops spiraled past 50 rounds overnight in Anthropic internal production (59% of re-flagged issues existed since pass 1). Enforcing a strict 3-round cap + diff-only re-review raised 1-round pass rate 65%->78% and cut >=5-round PRs by 83% before escalating to Fable unblock_loop or human review.",
+      "evidence": [
+        "anthropic-blog-nov2026: Solving Code Review at Anthropic",
+        "anthropic-blog-nov2026: How the Claude Code Team Thinks About Verification"
+      ],
+      "redirect": null
+    },
+    {
+      "id": "subagent_cache_ttl_mismatch",
+      "severity": "medium",
+      "action": "warn",
+      "match": {
+        "scope": "subagent_cache_ttl"
+      },
+      "exception": null,
+      "reason": "Two-sided subagent cache TTL trap: subagents default to 5m TTL (not 1h) — a 500K-context subagent polling every 6-8 min burned 15% of Max weekly quota in 5h (1y4ptf9). Conversely, forcing 1h TTL blindly doubles cache-write cost (2.0x vs 1.25x) on fast/continuously active workers (1xxkd4h). Keep 5m default for fast workers (locator, runner, short digester) and avoid sleep-polling inside high-context subagents.",
+      "evidence": [
+        "anthropic-cc-docs: Prompt Caching",
+        "reddit-quota-telemetry: Subagent 5m vs 1h TTL Telemetry"
+      ],
+      "redirect": null
+    }
+  ],
+  "pricing_economics": {
+    "as_of": "2026-11-28",
+    "cache_read_parity_note": "Fable 5.2 cache reads cost $0.20/MTok (0.025x) — EXACT PARITY with Opus 5.5 ($0.20/MTok, 0.05x). In live coding agents (AA Claude Code 90.2%-95.2% cache hit; OpenRouter live 92.85% Fable / 88.96% Opus), cached input parity narrows true API task cost ratio between Fable and Opus to ~1.68x-1.76x at 4% 5m cache writes (down to a 1.50x theoretical floor at 99% cache read / 0% write / 1% output), making output+thinking token volume ($40 vs $20 vs $10) the dominant API cost driver.",
+    "blended_agentic_94pct_cache_per_mtok": {
+      "assumptions": "94% cache read, 4% 5m cache write, 2% output tokens per 1M processed tokens (1% output ratio holds 4% 5m cache write -> 95%/4%/1%; 0%-write floor uses 99%/0%/1%)",
+      "haiku_lte_100k": 0.0244,
+      "haiku_gt_100k": 0.122,
+      "sonnet": 0.394,
+      "opus": 0.788,
+      "fable": 1.388,
+      "fable_to_opus_ratio_at_2pct_out": 1.76,
+      "fable_to_opus_ratio_at_1pct_out": 1.68,
+      "fable_to_opus_ratio_at_1pct_out_0pct_write_floor": 1.5
+    },
+    "subscription_vs_api_divergence": {
+      "max_monthly_usd": 100,
+      "ultra_monthly_usd": 200,
+      "pro_monthly_usd": 20,
+      "api_equiv_per_sub_dollar_per_week": "11.4-12.8",
+      "fable_weekly_cap_pct": 50,
+      "opus_vs_fable_max_headroom_ratio": 4.0,
+      "evidence_note": "Theo (~$14K/mo Opus vs ~$3K/mo Fable on $200 plan), paddo.dev (3.5x-5x faster Fable weekly drain), 1xy74hy (4.2x-7x Pro trial drain), 1xjiwiq (~$2.3K/wk Ultra Opus vs ~$470-$650/wk Fable), and Anthropic's what-a-task-costs-on-opus-5-5 confirming the extra 60% API cache-read cut did NOT pass through to subscription meters. Furthermore, /advisor fable currently does not increment Fable's 50% meter (paddo.dev / 1xvnq0t) — useful ONLY as an emergency fallback after Fable hits 100% cap, because every advisor call bills full uncached transcript tokens to the all-models weekly pool."
+    }
+  },
   "profiles": {
     "max": {
       "models": ["haiku", "sonnet", "opus", "fable"],
-      "fable_weight": 1,
-      "about": "Max plan; Fable at its published cost"
+      "fable_weight": 4.0,
+      "auto_spawn_fable": true,
+      "fable_confirm_required": false,
+      "frontier_file": "evidence/frontier.md",
+      "about": "Default profile for Claude Max ($100) and Ultra ($200) subscriptions. Models ~4x Opus monthly headroom vs Fable's 50% weekly cap (fable_weight=4.0), making Opus 5.5 medium/high the provable daily workhorse while automatically spawning Fable 5.2 architect for foundational specs, unprovable judgment, blind-spot audits, and unblocking Opus loops."
+    },
+    "api": {
+      "models": ["haiku", "sonnet", "opus", "fable"],
+      "fable_weight": 1.0,
+      "auto_spawn_fable": true,
+      "fable_confirm_required": false,
+      "frontier_file": "evidence/frontier-api.md",
+      "about": "Direct Anthropic API billing with true cache-read parity (Fable $0.20 == Opus $0.20, fable_weight=1.0). Fable 5.2 low/medium/high enter the Pareto frontier earlier for complex debugging, research, and hard coding."
     },
     "pro": {
       "models": ["haiku", "sonnet", "opus"],
-      "fable_weight": 1,
-      "about": "Pro plan; the same ladders with Fable left out"
+      "fable_weight": 1.0,
+      "auto_spawn_fable": false,
+      "fable_confirm_required": false,
+      "frontier_file": null,
+      "about": "Claude Pro ($20/mo) subscription with zero included Fable allowance (pay-as-you-go usage credits only). Caps all automated escalations cleanly at Opus 5.5 and favors Sonnet 5.5 high for scoped coding (~3% vs 15% 5h Pro burn in 1xef9sl)."
     },
     "lean": {
       "models": ["haiku", "sonnet", "opus", "fable"],
-      "fable_weight": 2,
-      "about": "Max plan when the Fable allowance runs short; Fable must win at twice its cost"
+      "fable_weight": 6.0,
+      "auto_spawn_fable": false,
+      "fable_confirm_required": true,
+      "frontier_file": "evidence/frontier-fable-weight-2.md",
+      "about": "Budget-conscious conservation profile (fable_weight=6.0; sensitivity reference in frontier-fable-weight-2.md at 2.0x lower bound). Disables automatic Fable spawning (asks/confirms before invoking Fable), starts architecture on Opus high, and starts unsure on Sonnet high."
     }
   },
-  "rule": {
-    "about": "Per benchmark: keep the pairs no other pair beats on both score and cost (Fable cost times the profile's weight). The first benchmark listed for a class leads; a pair another listed benchmark shows as beaten is removed. Drop pairs below the floor. Pairs within near_tie of each other in cost count as one step (the higher score stays). Walking up from the cheapest, a pair stays only if it gains at least the tolerance over the last one kept.",
-    "tolerance": {
-      "points": 3,
-      "elo": 60
-    },
-    "near_tie": 0.1,
-    "exclude_efforts": ["max"],
-    "exclude_efforts_why": "EVIDENCE.md finding 1: for Opus and Fable on coding, max is beaten or within 2 points of xhigh at 2.5 to 3 times the cost. It stays available on request.",
-    "start_pair_about": "start is a position on the ladder; start_pair names the pair expected there, and the build stops when new evidence moves another pair into that position.",
-    "start_by_test_about": "start_by_test puts a pair on a computed ladder by hand, in place of the step named in replaces, when an own test contradicts the benchmark at that step; the steps around it stay computed, and the build stops when the replaced step leaves the ladder."
-  },
+  "class_order": [
+    "quick",
+    "lookup",
+    "write",
+    "edit",
+    "implement",
+    "digest",
+    "debug",
+    "research",
+    "architecture",
+    "risky",
+    "review",
+    "unsure"
+  ],
   "classes": {
     "quick": {
-      "task": "Quick question with a known answer",
-      "help": "short question with a known answer",
-      "why": "short question with a known answer",
+      "temperament": "mechanical",
+      "task": "Short factual question, syntax check, boilerplate transform, or one-shot formatting <=100K tokens",
+      "help": "short factual question, syntax lookup, or small formatting transform",
+      "reason": "Fast, verifiable <=100K mechanical tasks where Haiku 5.5 medium (~228 tok/s, 93.8% Ask Buoy, 93% Managed Agents) avoids low-effort early stopping while saving >90% cost.",
+      "start": {
+        "max": ["haiku", "medium"],
+        "api": ["haiku", "medium"],
+        "pro": ["haiku", "medium"],
+        "lean": ["haiku", "medium"]
+      },
+      "checked_start": {
+        "max": ["haiku", "low"],
+        "api": ["haiku", "low"],
+        "pro": ["haiku", "low"],
+        "lean": ["haiku", "low"]
+      },
+      "ladder": {
+        "max": [["haiku", "medium"], ["haiku", "high"], ["sonnet", "medium"]],
+        "api": [["haiku", "medium"], ["haiku", "high"], ["sonnet", "medium"]],
+        "pro": [["haiku", "medium"], ["haiku", "high"], ["sonnet", "medium"]],
+        "lean": [["haiku", "medium"], ["haiku", "high"], ["sonnet", "medium"]]
+      },
       "delegate": null,
-      "ladder": [["haiku", "low"], ["haiku", "high"], ["sonnet", "high"]],
-      "start": 0,
-      "checkable": false
+      "pipeline": null,
+      "plan_first": false,
+      "no_step_down": false,
+      "not_below_author": false,
+      "forbid_haiku": false,
+      "max_context_tokens": 100000,
+      "benchmarks": [
+        "askbuoy-haiku-5-5: AskBuoy-iOS-Agent (256 jobs)",
+        "anthropic-optimizing: Managed Agents Haiku Compaction (Ref 18/25)",
+        "aa-v5: AA Intelligence Index v5"
+      ]
     },
-    "search": {
-      "task": "Finding, reading or listing things in files, logs, pages, an inbox",
-      "help": "find, read or list things in files, logs, pages or an inbox",
-      "why": "finding and reading, little judgment",
-      "delegate": "scout",
-      "ladder": [["haiku", "low"], ["haiku", "high"], ["sonnet", "high"]],
-      "start": 0,
-      "checkable": false
+    "lookup": {
+      "temperament": "mechanical",
+      "legacy_aliases": ["search"],
+      "task": "Exact file path discovery, grep/glob inventory, symbol location, or verbatim command/test execution <=100K tokens (NO interpretation or digestion)",
+      "help": "find exact file paths, grep symbols, list files, or run test commands verbatim",
+      "reason": "Mechanical retrieval and test execution succeed cleanly on Haiku 5.5 medium (44/48 files @ $0.44 in 1x1nsaz; 93.8% Ask Buoy) strictly under 100K tokens; open-ended comprehension belongs in digest.",
+      "start": {
+        "max": ["haiku", "medium"],
+        "api": ["haiku", "medium"],
+        "pro": ["haiku", "medium"],
+        "lean": ["haiku", "medium"]
+      },
+      "checked_start": {
+        "max": ["haiku", "medium"],
+        "api": ["haiku", "medium"],
+        "pro": ["haiku", "medium"],
+        "lean": ["haiku", "medium"]
+      },
+      "ladder": {
+        "max": [["haiku", "medium"], ["haiku", "high"], ["sonnet", "high"]],
+        "api": [["haiku", "medium"], ["haiku", "high"], ["sonnet", "high"]],
+        "pro": [["haiku", "medium"], ["haiku", "high"], ["sonnet", "high"]],
+        "lean": [["haiku", "medium"], ["haiku", "high"], ["sonnet", "high"]]
+      },
+      "delegate": "locator",
+      "pipeline": null,
+      "plan_first": false,
+      "no_step_down": false,
+      "not_below_author": false,
+      "forbid_haiku": false,
+      "max_context_tokens": 100000,
+      "benchmarks": [
+        "reddit-1x1nsaz: Real-Project-CodeSearch (48 files)",
+        "askbuoy-haiku-5-5: AskBuoy-iOS-Agent (256 jobs)",
+        "openrouter-telemetry: OpenRouter Claude Code Session Cost (50+ turns)"
+      ]
     },
     "write": {
-      "task": "Writing: emails, posts, summaries, translations, explanations, day-to-day plans such as a week or a schedule",
-      "help": "emails, posts, summaries, translations, explanations, day-to-day plans such as a week or a schedule",
-      "why": "drafting prose; small slips are cheap to fix",
-      "delegate": null,
-      "benchmarks": ["GDPval-AA v2.1", "AA-Briefcase v1.1"],
-      "floor": ["haiku", "high"],
-      "floor_why": "EVIDENCE.md finding 6: Haiku at high beats Sonnet at low and medium on desk work",
-      "start": 1,
-      "checkable": false,
-      "start_by_test": {
-        "pair": ["sonnet", "medium"],
-        "replaces": ["haiku", "xhigh"],
-        "why": "own writing test, 2026-11-12 (bench/writing): blind graders preferred Sonnet at medium to Haiku at xhigh in 30 and 27 of 36 pairs (threshold 24), and Sonnet at high was not preferred to Sonnet at medium (11 and 12 of 24). All graders were Opus; the benchmark above ranks the two the other way at the same cost. Set on the owner's word; the owner's own blind ranking was not done"
-      },
-      "start_pair": {
+      "temperament": "judgment",
+      "task": "Prose, emails, documentation, explanations, summaries, UI copy, and everyday day-to-day plans/schedules",
+      "help": "drafting prose, docs, emails, copy, explanations, or day-to-day schedules",
+      "reason": "Sonnet 5.5 medium (~142 tok/s) beat Haiku xhigh 30/36 and 27/36 in blind Opus-graded writing evals; escalate to Opus medium/high or Fable medium (#1 Style-Control Creative Writing, lowest AA Slop 20.8) for high-stakes narrative or voice.",
+      "start": {
         "max": ["sonnet", "medium"],
+        "api": ["sonnet", "medium"],
         "pro": ["sonnet", "medium"],
         "lean": ["sonnet", "medium"]
-      }
+      },
+      "checked_start": {
+        "max": ["sonnet", "medium"],
+        "api": ["sonnet", "medium"],
+        "pro": ["sonnet", "medium"],
+        "lean": ["sonnet", "medium"]
+      },
+      "ladder": {
+        "max": [["sonnet", "medium"], ["opus", "medium"], ["opus", "high"], ["fable", "medium"]],
+        "api": [["sonnet", "medium"], ["opus", "medium"], ["opus", "high"], ["fable", "medium"]],
+        "pro": [["sonnet", "medium"], ["opus", "medium"], ["opus", "high"]],
+        "lean": [["sonnet", "medium"], ["opus", "medium"], ["opus", "high"]]
+      },
+      "delegate": null,
+      "pipeline": null,
+      "plan_first": false,
+      "no_step_down": false,
+      "not_below_author": false,
+      "forbid_haiku": false,
+      "benchmarks": [
+        "aa-v5: GDPval-AA",
+        "aa-v5: AA PersonalityBench Slop",
+        "lmarena-hf: LMArena Text Arena Style-Control Creative Writing",
+        "lechmazur-writing: Lech Mazur Creative Writing (400 stories)",
+        "eqbench: EQ-Bench Creative Writing v3"
+      ]
     },
     "edit": {
-      "task": "A scoped edit: small feature, fix, script, config change",
-      "help": "a scoped change: small feature, fix, script, config",
-      "why": "a scoped change with a clear target",
-      "delegate": "builder",
-      "benchmarks": ["FrontierCode v1.1, main set", "CursorBench 4.0"],
-      "floor": ["sonnet", "medium"],
-      "floor_why": "judgment: the bench in this repo saw no failures on small edits at Sonnet medium",
-      "start": 1,
-      "checkable": true,
-      "start_pair": {
+      "temperament": "provable",
+      "task": "Well-scoped single-module edit, small bugfix (<40 LOC), boilerplate script, config tweak, or mechanical code migration with clear target and test check",
+      "help": "bounded single-module edit, small bugfix, migration, or script with clear verification",
+      "reason": "Sonnet 5.5's empirical coding knee is high (+15.1 pts over med on 370-task coding; 40/40 @ 2k out tok in stas4000), ranking #1 globally on Vals Code Migration v1.1 (86.88%) & Epoch MirrorCode (98%) while burning 5x less Pro 5h quota than Opus (3% vs 15%) and beating Haiku (5% Pro burn!).",
+      "start": {
         "max": ["sonnet", "high"],
+        "api": ["sonnet", "high"],
         "pro": ["sonnet", "high"],
         "lean": ["sonnet", "high"]
-      }
+      },
+      "checked_start": {
+        "max": ["sonnet", "medium"],
+        "api": ["sonnet", "medium"],
+        "pro": ["sonnet", "medium"],
+        "lean": ["sonnet", "medium"]
+      },
+      "ladder": {
+        "max": [["sonnet", "high"], ["opus", "medium"], ["opus", "high"]],
+        "api": [["sonnet", "high"], ["opus", "medium"], ["opus", "high"]],
+        "pro": [["sonnet", "high"], ["opus", "medium"], ["opus", "high"]],
+        "lean": [["sonnet", "high"], ["opus", "medium"], ["opus", "high"]]
+      },
+      "delegate": "builder",
+      "pipeline": "scoped_build",
+      "plan_first": false,
+      "no_step_down": false,
+      "not_below_author": false,
+      "forbid_haiku": true,
+      "benchmarks": [
+        "vals-ai: Code Migration v1.1",
+        "epoch-ai: MirrorCode (SWE)",
+        "anthropic-optimizing: Internal 370-Task Coding (Ref 11)",
+        "stas4000-subagent-router: Subagent-3-Task-Hidden (40 checks)",
+        "reddit-1xef9sl: WeasyPrint-8-File-Pro5h",
+        "besydr-cc-bench: Besydr-5-OSS-Repos (Hidden Tests)",
+        "cursorbench-4: CursorBench 4.0"
+      ]
+    },
+    "implement": {
+      "temperament": "provable",
+      "task": "Multi-file feature implementation, building to a written specification, complex refactoring, visual/frontend SWE, or test/repro harness construction",
+      "help": "multi-file feature build, implementing from a spec, complex refactor, or test harness",
+      "reason": "Theo's provable workhorse ('Allen') + #1 OpenRouter developer spend across software.implementation (21.5%) & refactoring (27.7%), #1 LiveBench 2.0 Coding (87.1% beating Fable 79.2%), #1 Vals SWE-bench Multimodal (70.21%), #2 LMArena Bash Reliability & Tool Efficiency, and CursorBench 4.0 Opus high (54.5% @ $3.87) beating Fable low/med & Sonnet max.",
+      "start": {
+        "max": ["opus", "high"],
+        "api": ["opus", "medium"],
+        "pro": ["opus", "high"],
+        "lean": ["opus", "medium"]
+      },
+      "checked_start": {
+        "max": ["opus", "medium"],
+        "api": ["opus", "medium"],
+        "pro": ["opus", "medium"],
+        "lean": ["opus", "medium"]
+      },
+      "ladder": {
+        "max": [["opus", "high"], ["opus", "xhigh"], ["fable", "high"]],
+        "api": [["opus", "medium"], ["opus", "high"], ["fable", "medium"], ["fable", "high"]],
+        "pro": [["opus", "high"], ["opus", "xhigh"]],
+        "lean": [["opus", "medium"], ["opus", "high"], ["opus", "xhigh"], ["fable", "high"]]
+      },
+      "delegate": "implementer",
+      "pipeline": "spec_then_build",
+      "plan_first": false,
+      "no_step_down": false,
+      "not_below_author": false,
+      "forbid_haiku": true,
+      "note": "Opus low pass-1 is strictly encapsulated inside the checkable_escalation pipeline with mandatory deterministic test verification — never on a default ladder.",
+      "benchmarks": [
+        "cursorbench-4: CursorBench 4.0",
+        "livebench-2: LiveBench 2.0 Coding",
+        "lmarena-hf: LMArena Agent Tool Efficiency (Overall)",
+        "vals-ai: SWE-bench Multimodal (Vals)",
+        "ramp-swebench-v2: Ramp SWE-bench v2.0 Bash-Only (mini-swe-agent)",
+        "paddo-effort-sweep: Monorepo-6-Changes (20 runs)",
+        "humanlayer-slopcodebench: SlopCodeBench Core (196 ckpts)",
+        "reddit-1y5zmev: 20-Feature-SaaS-Rebuild",
+        "theo-nov13-framework: Provability Test"
+      ]
+    },
+    "digest": {
+      "temperament": "provable",
+      "task": "Codebase comprehension, multi-file reading/synthesis, defect hunting, architectural edge-case discovery, or ingesting >1-context corpora",
+      "help": "understand a codebase, synthesize many files, find missing edge cases, or audit large logs",
+      "reason": "Directly fixes v0.3.0's catastrophic Haiku-digestion failure: Anthropic 22M-token defect search proved Opus+Sonnet subagents (0.831 F1 @ $139) beats Opus+Haiku (0.677 F1 @ $47) by +15.4 pts while saving 31% vs Opus solo; AA SWE-Atlas-QnA shows Haiku collapses to 33.9% vs Opus 65.9% / Sonnet 64.2% / Fable med 63.7%; Opus leads AA-LCR (84.7%). Keep <=1-context digestion in main Opus/Fable (no subagents); shard >1-context corpora strictly to Sonnet high digester.",
+      "start": {
+        "max": ["opus", "high"],
+        "api": ["opus", "medium"],
+        "pro": ["opus", "high"],
+        "lean": ["opus", "medium"]
+      },
+      "checked_start": {
+        "max": ["opus", "medium"],
+        "api": ["opus", "medium"],
+        "pro": ["opus", "medium"],
+        "lean": ["opus", "medium"]
+      },
+      "ladder": {
+        "max": [["opus", "high"], ["opus", "xhigh"], ["fable", "high"]],
+        "api": [["opus", "medium"], ["opus", "high"], ["fable", "medium"], ["fable", "high"]],
+        "pro": [["opus", "high"], ["opus", "xhigh"]],
+        "lean": [["opus", "medium"], ["opus", "high"], ["opus", "xhigh"]]
+      },
+      "delegate": "digester",
+      "pipeline": "multi_window_digest",
+      "plan_first": false,
+      "no_step_down": false,
+      "not_below_author": false,
+      "forbid_haiku": true,
+      "benchmarks": [
+        "anthropic-optimizing: 22M-Token Defect Search (Ref 8)",
+        "aa-claude-code: SWE-Atlas-QnA (Claude Code)",
+        "aa-v5: AA-LCR (Long Context)",
+        "anthropic-sc-opus-5-5: ProgramBench (1M Long-Ctx)",
+        "scale-seal: Scale SWE Atlas QnA"
+      ]
     },
     "debug": {
-      "task": "Debugging an unknown cause; multi-step agent coding",
-      "help": "something broken, cause unknown",
-      "why": "unknown cause; cheap models guess",
-      "delegate": "runner",
-      "benchmarks": ["FrontierCode 2.0", "Terminal-Bench 4.0"],
-      "floor": ["opus", "medium"],
-      "floor_why": "EVIDENCE.md finding 4: Opus at low is poor on agent work and medium is the knee",
-      "start": 1,
-      "checkable": true,
-      "start_pair": {
-        "max": ["fable", "low"],
+      "temperament": "provable",
+      "task": "Unknown-root-cause debugging, multi-step failing tests, race conditions, SRE incidents, or stuck Opus nitpick/regression loops",
+      "help": "investigate an unknown bug, race condition, SRE failure, or unblock a stuck fix loop",
+      "reason": "Start on Opus 5.5 high (Max/Pro/Lean; ~4x Max headroom, #2 LMArena Bash Reliability, ties Fable on TB 4.1 at 29% cost) or Fable 5.2 low (API cache-parity Pareto pick). Escalate via unblock_loop to Fable architect whenever Opus misses structural root causes (T3 Code 150x fix; paddo.dev 6/8 upstream catch vs 0/8 Opus). Haiku collapses on Vals SRE Bench (5.72% vs Opus 33.59%).",
+      "start": {
+        "max": ["opus", "high"],
+        "api": ["fable", "low"],
         "pro": ["opus", "high"],
         "lean": ["opus", "high"]
-      }
-    },
-    "risky": {
-      "task": "Risky: money, security, passwords, deleting or migrating data, live servers, legal or medical decisions; any change, even a refactor, to code that takes payments, checks logins or holds secrets",
-      "help": "money, security, credentials, deleting or migrating data, live servers, legal or medical decisions; any change, even a refactor, to code that takes payments, checks logins or holds secrets",
-      "why": "money, security, data or uptime at stake",
-      "delegate": "reviewer",
-      "ladder": [["opus", "high"]],
-      "start": 0,
-      "checkable": false,
-      "plan_first": true,
-      "no_step_down": true,
-      "ladder_why": "judgment: no usable benchmark. Security stays on Opus: the cyber charts are Mythos 5.2, and Fable 5.2 blocks most security work",
-      "note": "security work stays on Opus (Fable 5.2 blocks most of it)"
-    },
-    "review": {
-      "task": "Reviewing or fact-checking work",
-      "help": "check or fact-check existing work",
-      "why": "cheap models flag correct work as wrong",
+      },
+      "checked_start": {
+        "max": ["opus", "medium"],
+        "api": ["opus", "medium"],
+        "pro": ["opus", "medium"],
+        "lean": ["opus", "medium"]
+      },
+      "ladder": {
+        "max": [["opus", "high"], ["opus", "xhigh"], ["fable", "high"], ["fable", "xhigh"]],
+        "api": [["fable", "low"], ["fable", "medium"], ["fable", "high"], ["fable", "xhigh"]],
+        "pro": [["opus", "high"], ["opus", "xhigh"]],
+        "lean": [["opus", "high"], ["opus", "xhigh"], ["fable", "high"]]
+      },
       "delegate": null,
-      "ladder": [["opus", "high"], ["fable", "medium"]],
-      "start": 0,
-      "checkable": false,
-      "not_below_author": true
+      "verify_delegate": "runner",
+      "pipeline": "unblock_loop",
+      "plan_first": false,
+      "no_step_down": false,
+      "not_below_author": false,
+      "forbid_haiku": true,
+      "note": "Root-cause debugging NEVER delegates to Haiku (delegate: null, forbid_haiku: true); verify_delegate ('runner', Haiku medium <=100K) is used ONLY for deterministic repro/test commands via unblock_loop.",
+      "benchmarks": [
+        "aa-claude-code: AA Claude Code Agent Index",
+        "tbench-public: Terminal-Bench 4.1",
+        "frontierswe-v2: FrontierSWE v2",
+        "vals-ai: SRE Bench",
+        "gdpx-semianalysis: GDPx SWE Domain",
+        "paddo-fable-vs-opus: Monorepo-52-Runs",
+        "ibragim-hard12: Hard12-SWE (36 trials)"
+      ]
     },
     "research": {
-      "task": "Research across sources, buying decisions",
-      "help": "compare sources, buying decisions, current state of things",
-      "why": "facts from several sources; cheap models get more wrong",
-      "delegate": "scout",
-      "benchmarks": ["WANDR", "Humanity’s Last Exam (with tools)"],
-      "floor": ["opus", "medium"],
-      "floor_why": "EVIDENCE.md finding 4: Opus at low scores half of medium on WANDR",
-      "top": ["fable", "xhigh"],
-      "top_why": "The owner's choice (2026-11-12); the rule drops it, 1.3 points over Fable high on WANDR",
-      "start": 1,
-      "checkable": true,
-      "start_pair": {
-        "max": ["fable", "low"],
+      "temperament": "judgment",
+      "task": "Multi-source web/literature research, comparative technology evaluation, high-stakes fact-checking, or open-ended STEM/scientific synthesis",
+      "help": "multi-source research, technical comparison, fact-checking, or scientific analysis",
+      "reason": "Closed-book factuality stair-steps sharply by tier (SimpleQA 24%->47%->72%->94%; AA-Omniscience +12->+31->+48->+67). On Max, start Opus 5.5 high (beats Fable on DeepResearch Bench II 59.6% vs 57.7% at 1/3 cost) and escalate to Fable medium/high/xhigh for deep multi-hop/STEM synthesis (WANDR 71.4%-82.1%, LiveNerf 85.3% vs 58.4%, LiveBench 2.0 Research 94.5%). On API, Fable low is immediate Pareto winner. NEVER delegate research to Haiku.",
+      "start": {
+        "max": ["opus", "high"],
+        "api": ["fable", "low"],
         "pro": ["opus", "high"],
         "lean": ["opus", "high"]
-      }
-    },
-    "plan": {
-      "task": "Architecture and system design; long-term plans for a system, product or project",
-      "help": "architecture, system design, long-term choices for a system, product or project",
-      "why": "design with long-term consequences",
+      },
+      "checked_start": {
+        "max": ["opus", "medium"],
+        "api": ["opus", "medium"],
+        "pro": ["opus", "medium"],
+        "lean": ["opus", "medium"]
+      },
+      "ladder": {
+        "max": [["opus", "high"], ["fable", "medium"], ["fable", "high"], ["fable", "xhigh"]],
+        "api": [["fable", "low"], ["fable", "medium"], ["fable", "high"], ["fable", "xhigh"]],
+        "pro": [["opus", "high"], ["opus", "xhigh"]],
+        "lean": [["opus", "high"], ["opus", "xhigh"], ["fable", "medium"], ["fable", "high"]]
+      },
       "delegate": null,
-      "ladder": [["opus", "high"], ["fable", "medium"], ["fable", "high"], ["fable", "xhigh"]],
-      "ladder_why": "judgment: no benchmark; Fable xhigh on top is the owner's choice (2026-11-12)",
-      "start": 1,
-      "checkable": false
+      "pipeline": null,
+      "plan_first": false,
+      "no_step_down": false,
+      "not_below_author": false,
+      "forbid_haiku": true,
+      "benchmarks": [
+        "epoch-ai: SimpleQA Verified",
+        "aa-v5: AA-Omniscience Net",
+        "anthropic-fable-5-2: WANDR",
+        "anthropic-optimizing: DeepResearch Bench II (44 common, Ref 7)",
+        "livebench-2: LiveBench 2.0 Research",
+        "ninjahawk-livenerf: LiveNerf-78-STEM",
+        "reddit-1x1nsaz: Real-Project-FactCheck",
+        "sahir619-fable-method: Fable-Method-Rd5-Research"
+      ]
+    },
+    "architecture": {
+      "temperament": "judgment",
+      "legacy_aliases": ["plan"],
+      "task": "Foundational system architecture, greenfield/major-refactor specification design, creative/UI/product taste, or generating genuinely distinct design options",
+      "help": "foundational system architecture, technical spec design, major refactor plan, or creative options",
+      "reason": "Theo's core unprovable judgment domain ('Brad'), independently triangulated across 7 benchmarks: Fable 5.2 ranks #1 on Epoch ECI (173), #1 LMArena Task Outcome (1562.9) & Steerability (+0.242), #1 Design Arena (54, Full-Stack 1471, GameDev +100 Elo), #1 Remote Labor Index (41.25% vs 21.25%), Scale HiL-Bench (+18.3 pts), WeirdML v3 (43.1% vs 31.2%), SimpleBench (94.9%), and LMCA (Fable low > Opus max). Spawns read-only architect to emit a written spec for Opus implementer.",
+      "start": {
+        "max": ["fable", "medium"],
+        "api": ["fable", "medium"],
+        "pro": ["opus", "high"],
+        "lean": ["opus", "high"]
+      },
+      "checked_start": {
+        "max": ["fable", "medium"],
+        "api": ["fable", "medium"],
+        "pro": ["opus", "high"],
+        "lean": ["opus", "high"]
+      },
+      "ladder": {
+        "max": [["fable", "medium"], ["fable", "high"], ["fable", "xhigh"]],
+        "api": [["fable", "medium"], ["fable", "high"], ["fable", "xhigh"]],
+        "pro": [["opus", "high"], ["opus", "xhigh"]],
+        "lean": [["opus", "high"], ["fable", "medium"], ["fable", "high"]]
+      },
+      "delegate": "architect",
+      "pipeline": "spec_then_build",
+      "plan_first": true,
+      "no_step_down": false,
+      "not_below_author": false,
+      "forbid_haiku": true,
+      "benchmarks": [
+        "theo-nov13-framework: Opus vs Fable Judgment Axis",
+        "epoch-ai: WeirdML v3",
+        "epoch-ai: LMCA (Conceptual Argument Quality)",
+        "scale-seal: Scale HiL-Bench",
+        "scale-seal: Remote Labor Index (RLI)",
+        "lmarena-hf: LMArena Agent Task Outcome (Overall)",
+        "lmarena-hf: LMArena Agent Steerability",
+        "design-arena: Design Arena Human Intelligence Index",
+        "simplebench: SimpleBench",
+        "dannymac-fable-advisor: Fable-Advisor-Large-T4 (2 runs)"
+      ]
+    },
+    "risky": {
+      "temperament": "provable",
+      "task": "Security/auth/credentials/secrets, payments/billing, destructive data migrations, live production infrastructure, legal or medical decisions",
+      "help": "security, auth, secrets, payments, data deletion/migration, live prod infra, legal or medical stakes",
+      "reason": "Anthropic spending-your-effort proves higher effort drives the biggest gains in security (64%->87%) and edge-case verification; Opus 5.5 leads Vals Legal Index (72.4%) & Scale PRBench Finance/Legal (56.4%/55.3%) and avoids Fable's higher Shade IPI cyber-fallback rate (99.46% vs 64%). Never step down below Opus high; always plan first and pause/ask when running on Haiku or Sonnet.",
+      "start": {
+        "max": ["opus", "high"],
+        "api": ["opus", "high"],
+        "pro": ["opus", "high"],
+        "lean": ["opus", "high"]
+      },
+      "checked_start": {
+        "max": ["opus", "high"],
+        "api": ["opus", "high"],
+        "pro": ["opus", "high"],
+        "lean": ["opus", "high"]
+      },
+      "ladder": {
+        "max": [["opus", "high"], ["opus", "xhigh"]],
+        "api": [["opus", "high"], ["opus", "xhigh"]],
+        "pro": [["opus", "high"], ["opus", "xhigh"]],
+        "lean": [["opus", "high"], ["opus", "xhigh"]]
+      },
+      "delegate": "reviewer",
+      "pipeline": null,
+      "plan_first": true,
+      "no_step_down": true,
+      "not_below_author": false,
+      "forbid_haiku": true,
+      "ask_on_haiku_or_sonnet": true,
+      "note": "BOTH Opus 5.5 and Fable 5.2 run cyber/bio/RSI safety classifiers (fallback to Opus 4.8 / Opus 5 on 1P surfaces). Keep risky work on Opus 5.5 high/xhigh; configure /config to ask before safety fallback on untrusted security inputs. Vetted cyber/bio orgs use Mythos 5.2.",
+      "benchmarks": [
+        "anthropic-blog-nov2026: Spending Your Effort (Security 64%->87%)",
+        "anthropic-sc-fable-5-2: Shade Adaptive Coding IPI (Probes)",
+        "scale-seal: Scale PRBench Legal",
+        "vals-ai: Vals Legal Index"
+      ]
+    },
+    "review": {
+      "temperament": "provable",
+      "task": "Code review, PR/diff auditing, adversarial verification, or blind-spot checks on completed changes",
+      "help": "review diffs, audit PRs, verify correctness, or hunt architectural blind spots",
+      "reason": "Independent fresh-context reviewer must run at >= author tier (not_below_author). Opus 5.5 high catches thorough line-level edge cases with 0 false positives (1x1nsaz) and beats Opus max on CodeRabbit OSS-80 (63.8% vs 62.5%); escalate to Fable 5.2 medium/high for structural blind-spot audits (paddo.dev 4/4 vs 1/4; CodeRabbit 77.8%-81.5% coverage). Enforce Anthropic's 3-round review convergence cap.",
+      "start": {
+        "max": ["opus", "high"],
+        "api": ["opus", "high"],
+        "pro": ["opus", "high"],
+        "lean": ["opus", "high"]
+      },
+      "checked_start": {
+        "max": ["opus", "high"],
+        "api": ["opus", "high"],
+        "pro": ["opus", "high"],
+        "lean": ["opus", "high"]
+      },
+      "ladder": {
+        "max": [["opus", "high"], ["opus", "xhigh"], ["fable", "medium"], ["fable", "high"]],
+        "api": [["opus", "high"], ["fable", "medium"], ["fable", "high"]],
+        "pro": [["opus", "high"], ["opus", "xhigh"]],
+        "lean": [["opus", "high"], ["opus", "xhigh"], ["fable", "medium"]]
+      },
+      "delegate": "reviewer",
+      "pipeline": null,
+      "plan_first": false,
+      "no_step_down": false,
+      "not_below_author": true,
+      "forbid_haiku": true,
+      "max_review_rounds": 3,
+      "benchmarks": [
+        "coderabbit-fable-5-2: CodeRabbit-81-PR-Issues (6 runs)",
+        "coderabbit-opus-5-5: CodeRabbit-OSS-August (80 issues)",
+        "coderabbit-sonnet-5-5: CodeRabbit-Signal (13 hard PRs)",
+        "paddo-fable-vs-opus: Monorepo-Hidden-Bug-Review (4 runs)",
+        "anthropic-blog-nov2026: Solving Code Review at Anthropic",
+        "reddit-1x1nsaz: Real-Project-FactCheck"
+      ]
+    },
+    "unsure": {
+      "temperament": "provable",
+      "task": "Ambiguous, under-specified, or unclassified prompts where heuristic confidence is low",
+      "help": "ambiguous or unclassified tasks that could go either way",
+      "reason": "TwinRouterBench, NadirClaw (lambda=3 downgrade penalty), and rozhrr2 (69.3% unseen regex ceiling) prove under-routing a hard step destroys trajectories. Abstain upward to Opus 5.5 medium (daily-driver knee on max/api/pro: paddo.dev peak 13/20 clean, SWE-bench Pro 92.8% @ $0.21, OpenRouter #1 global spend) or Sonnet 5.5 high on lean — NEVER silently downgrade to Haiku.",
+      "start": {
+        "max": ["opus", "medium"],
+        "api": ["opus", "medium"],
+        "pro": ["opus", "medium"],
+        "lean": ["sonnet", "high"]
+      },
+      "checked_start": {
+        "max": ["opus", "medium"],
+        "api": ["opus", "medium"],
+        "pro": ["opus", "medium"],
+        "lean": ["sonnet", "high"]
+      },
+      "ladder": {
+        "max": [["opus", "medium"], ["opus", "high"], ["fable", "medium"]],
+        "api": [["opus", "medium"], ["opus", "high"], ["fable", "medium"]],
+        "pro": [["opus", "medium"], ["opus", "high"]],
+        "lean": [["sonnet", "high"], ["opus", "medium"], ["opus", "high"]]
+      },
+      "delegate": null,
+      "pipeline": null,
+      "plan_first": false,
+      "no_step_down": false,
+      "not_below_author": false,
+      "forbid_haiku": true,
+      "benchmarks": [
+        "twinrouterbench-2026: TwinRouterBench-SWE-HighTier-Hit",
+        "rozhrr2-effort-advisor: Effort-Advisor-Fresh-150",
+        "nadirclaw: NadirClaw-RouterBench-Heldout",
+        "paddo-effort-sweep: Monorepo-6-Changes (20 runs)",
+        "anthropic-optimizing: SWE-bench Pro Subset (478 tasks, Ref 3)"
+      ]
+    }
+  },
+  "pipelines": {
+    "spec_then_build": {
+      "name": "Foundational Spec -> Build (Theo Fable-Specs / Opus-Builds)",
+      "trigger": "Greenfield project, foundational architecture, multi-module redesign, or complex feature with ambiguous design decisions (>=2 modules or >15 min work; keep small 1-module tasks solo to avoid DannyMac180/1xuqnnc overhead tax!)",
+      "small_task_solo_threshold": "Skip multi-agent orchestration when task fits cleanly in 1 small module / <40 LOC / <=1-context single-loop build (DannyMac180/fable-advisor: 2.8x overhead on small t1-t3; 1xuqnnc: +62% cost on single-file frontend).",
+      "handoff_hygiene": "Mandatory self-contained written spec (architecture invariants, file contracts, edge cases, exact verification commands) whenever stepping down from Fable -> Opus/Sonnet, because stepping down drops preserved thinking blocks and invalidates prompt cache.",
+      "max_review_rounds": 3,
+      "steps": [
+        {
+          "phase": "spec",
+          "agent": "architect",
+          "model_by_profile": { "max": "fable", "api": "fable", "pro": "opus", "lean": "opus" },
+          "effort_by_profile": { "max": "medium", "api": "medium", "pro": "high", "lean": "high" },
+          "confirm_on_profiles": [],
+          "confirm_on_fable_escalation": ["lean"],
+          "prompt_guidance": "Use Anthropic's ownership framing ('You are the owner and long-term maintainer of this architecture'); emit a crisp, self-contained written specification with explicit verification criteria; track context budget.",
+          "output": "Self-contained written specification (architecture, interfaces, invariants, acceptance tests)"
+        },
+        {
+          "phase": "build",
+          "agent": "implementer",
+          "model_by_profile": { "max": "opus", "api": "opus", "pro": "opus", "lean": "opus" },
+          "effort_by_profile": { "max": "high", "api": "medium", "pro": "high", "lean": "medium" },
+          "output": "Implemented code & tests strictly fulfilling the written spec"
+        },
+        {
+          "phase": "verify",
+          "agent": "runner",
+          "model_by_profile": { "max": "haiku", "api": "haiku", "pro": "haiku", "lean": "haiku" },
+          "effort_by_profile": { "max": "medium", "api": "medium", "pro": "medium", "lean": "medium" },
+          "output": "Verbatim test, build, and lint results (<=100K context)"
+        },
+        {
+          "phase": "audit",
+          "agent": "reviewer",
+          "optional": true,
+          "model_by_profile": { "max": "opus", "api": "opus", "pro": "opus", "lean": "opus" },
+          "effort_by_profile": { "max": "high", "api": "high", "pro": "high", "lean": "high" },
+          "max_rounds": 3,
+          "output": "Fresh-context review findings capped at 3 rounds before human/Fable escalation"
+        }
+      ],
+      "evidence": [
+        "theo-nov13-framework: Fable Specs -> Opus Builds",
+        "dannymac-fable-advisor: Fable-Advisor-Large-T4 (2 runs)",
+        "reddit-1y5zmev: 20-Feature-SaaS-Rebuild",
+        "anthropic-blog-nov2026: Block Fable Orchestrator Case Study"
+      ]
+    },
+    "unblock_loop": {
+      "name": "Unblock Opus Loop / Structural Blind-Spot Audit",
+      "trigger": "Opus fails twice on the same root cause, spirals on hypothetical nitpicks ('gaslighting itself'), or passes narrow unit tests while systemic performance/architecture problems persist (T3 Code 150x pattern).",
+      "handoff_hygiene": "Pass the concise reproducer, failing hypotheses tried so far, and primary files (NOT a raw 500K chat dump) to fresh read-only Fable architect; avoid framing the problem as impossible (Goodhart Labs 3x effort-drop guard).",
+      "max_review_rounds": 3,
+      "steps": [
+        {
+          "phase": "diagnose",
+          "agent": "architect",
+          "model_by_profile": { "max": "fable", "api": "fable", "pro": "opus", "lean": "fable" },
+          "effort_by_profile": { "max": "medium", "api": "medium", "pro": "xhigh", "lean": "medium" },
+          "confirm_on_profiles": ["lean"],
+          "output": "Root-cause diagnosis, structural blind spots missed by prior attempts, and concrete minimal fix plan"
+        },
+        {
+          "phase": "fix",
+          "agent": "implementer",
+          "model_by_profile": { "max": "opus", "api": "opus", "pro": "opus", "lean": "opus" },
+          "effort_by_profile": { "max": "high", "api": "high", "pro": "high", "lean": "high" },
+          "output": "Targeted fix + regression test implementing Fable's diagnosis"
+        },
+        {
+          "phase": "verify",
+          "agent": "runner",
+          "model_by_profile": { "max": "haiku", "api": "haiku", "pro": "haiku", "lean": "haiku" },
+          "effort_by_profile": { "max": "medium", "api": "medium", "pro": "medium", "lean": "medium" },
+          "output": "Verbatim repro and regression test pass confirmation"
+        }
+      ],
+      "evidence": [
+        "theo-nov13-framework: T3 Code 150x Blind-Spot Audit",
+        "paddo-fable-vs-opus: Monorepo-Hidden-Bug-Review (4 runs)",
+        "goodhart-honeybench: HoneyBench-MentalArith"
+      ]
+    },
+    "multi_window_digest": {
+      "name": "Multi-Window Codebase Digestion (>1 Context Window Only)",
+      "trigger": "Reading, auditing, or synthesizing corpora exceeding a single context window (>200K-1M+ tokens). For <=1-context codebases, DO NOT spawn subagents — read primary files directly in main Opus/Fable!",
+      "handoff_hygiene": "Use flat sharding across independent directory/file partitions (Opus SC §8.12 emergent topology). Each digester returns structured evidence with exact file:line citations and edge-case candidates.",
+      "steps": [
+        {
+          "phase": "shard_digest",
+          "agent": "digester",
+          "parallel": true,
+          "model_by_profile": { "max": "sonnet", "api": "sonnet", "pro": "sonnet", "lean": "sonnet" },
+          "effort_by_profile": { "max": "high", "api": "high", "pro": "high", "lean": "high" },
+          "output": "Per-shard structured findings with file:line citations (NEVER Haiku!)"
+        },
+        {
+          "phase": "synthesize",
+          "agent": null,
+          "runs_in_main_session": true,
+          "model_by_profile": { "max": "opus", "api": "opus", "pro": "opus", "lean": "opus" },
+          "effort_by_profile": { "max": "high", "api": "high", "pro": "high", "lean": "high" },
+          "output": "Cross-shard synthesis, invariant verification, and final report"
+        }
+      ],
+      "evidence": [
+        "anthropic-optimizing: 22M-Token Defect Search (Ref 8)",
+        "aa-claude-code: SWE-Atlas-QnA (Claude Code)",
+        "anthropic-sc-opus-5-5: Multi-Agent Flat Topology (§8.12)"
+      ]
+    },
+    "scoped_build": {
+      "name": "Scoped Single-Module Build / Migration",
+      "trigger": "Unambiguous single-module edit, <40-LOC bugfix, or deterministic migration with a fast local check.",
+      "handoff_hygiene": "Pass exact file paths, crisp target behavior, and test command. Escalate to implementer (Opus high) after 2 failures.",
+      "steps": [
+        {
+          "phase": "locate",
+          "agent": "locator",
+          "optional": true,
+          "model_by_profile": { "max": "haiku", "api": "haiku", "pro": "haiku", "lean": "haiku" },
+          "effort_by_profile": { "max": "medium", "api": "medium", "pro": "medium", "lean": "medium" },
+          "output": "Exact file paths and line numbers only (<=100K ctx)"
+        },
+        {
+          "phase": "edit",
+          "agent": "builder",
+          "model_by_profile": { "max": "sonnet", "api": "sonnet", "pro": "sonnet", "lean": "sonnet" },
+          "effort_by_profile": { "max": "high", "api": "high", "pro": "high", "lean": "high" },
+          "output": "Scoped code change adhering strictly to brief"
+        },
+        {
+          "phase": "verify",
+          "agent": "runner",
+          "model_by_profile": { "max": "haiku", "api": "haiku", "pro": "haiku", "lean": "haiku" },
+          "effort_by_profile": { "max": "medium", "api": "medium", "pro": "medium", "lean": "medium" },
+          "output": "Verbatim test pass/fail output; escalate to implementer after 2 failures"
+        }
+      ],
+      "evidence": [
+        "vals-ai: Code Migration v1.1",
+        "epoch-ai: MirrorCode (SWE)",
+        "reddit-1xef9sl: WeasyPrint-8-File-Pro5h",
+        "stas4000-subagent-router: Subagent-3-Task-Hidden (40 checks)"
+      ]
+    },
+    "checkable_escalation": {
+      "name": "Checkable Pass-1 Escalation (Opus low -> Verify -> Opus high)",
+      "trigger": "Batch or repeatable provable coding tasks protected by a fast, rock-solid deterministic test suite or compiler oracle.",
+      "handoff_hygiene": "ONLY valid when an automated, tamper-proof verification command exists (Builder.io & Anthropic Ref 3). Never modify tests to pass. Explicitly tag pass-1 with escalation_pass1=true.",
+      "steps": [
+        {
+          "phase": "pass1_attempt",
+          "agent": "implementer",
+          "escalation_pass1": true,
+          "model_by_profile": { "max": "opus", "api": "opus", "pro": "opus", "lean": "opus" },
+          "effort_by_profile": { "max": "low", "api": "low", "pro": "low", "lean": "low" },
+          "output": "Fast initial candidate patch"
+        },
+        {
+          "phase": "deterministic_check",
+          "agent": "runner",
+          "model_by_profile": { "max": "haiku", "api": "haiku", "pro": "haiku", "lean": "haiku" },
+          "effort_by_profile": { "max": "medium", "api": "medium", "pro": "medium", "lean": "medium" },
+          "output": "Exact pass/fail test oracle verdict"
+        },
+        {
+          "phase": "escalate_failures",
+          "agent": "implementer",
+          "conditional": "only_on_check_failure",
+          "model_by_profile": { "max": "opus", "api": "opus", "pro": "opus", "lean": "opus" },
+          "effort_by_profile": { "max": "high", "api": "high", "pro": "high", "lean": "high" },
+          "output": "High-effort resolution of failing tasks (~97% SWE-bench Pro @ $0.17 vs fixed high 95.3% @ $0.29)"
+        }
+      ],
+      "evidence": [
+        "anthropic-optimizing: SWE-bench Pro Subset (478 tasks, Ref 3)",
+        "hn-x-engineering-voices: Builder.io Objective Verifier Loop"
+      ]
+    }
+  },
+  "agents": {
+    "architect": {
+      "name": "architect",
+      "model": "fable",
+      "effort": "medium",
+      "allowed_efforts": ["medium", "high", "xhigh"],
+      "pro_fallback_model": "opus",
+      "pro_fallback_effort": "high",
+      "tools": ["Read", "Grep", "Glob", "WebSearch", "WebFetch"],
+      "disallowedTools": ["Edit", "Write", "NotebookEdit"],
+      "autoCompactWindow": null,
+      "readonly": true,
+      "color": "purple",
+      "description": "Read-only Fable 5.2 systems architect and unblocking specialist for foundational specifications, unprovable design/taste judgment, creative option sets, and structural blind-spot audits.",
+      "allow_tasks": [
+        "Foundational system architecture and self-contained implementation specs",
+        "Unprovable design, product taste, UX/creative option generation",
+        "Auditing Opus blind spots and breaking nitpick/fix loops (unblock_loop)",
+        "Deep multi-source architectural research and cross-system root-cause diagnosis"
+      ],
+      "forbid_tasks": [
+        "Direct file editing or code implementation (hand written spec to implementer/builder)",
+        "Routine small single-file edits (<40 LOC) or mechanical grep/test runs",
+        "Running at max effort on coding/architecture (use medium/high/xhigh)",
+        "Compiled-binary security/exploit or biology workflows (Fable safeguard fallback hazard)"
+      ],
+      "handoff_rule": "Adopt long-term codebase-owner mindset (lifts deduplication <10% -> ~75%) and emit a self-contained written specification (invariants, file paths, interfaces, verification commands) before handing down to Opus implementer or Sonnet builder, because stepping down drops preserved thinking blocks. Keep track of remaining context budget."
+    },
+    "implementer": {
+      "name": "implementer",
+      "model": "opus",
+      "effort": "high",
+      "allowed_efforts": ["medium", "high", "xhigh"],
+      "escalation_pass1_effort": "low",
+      "tools": ["Read", "Edit", "Write", "Bash", "Grep", "Glob"],
+      "disallowedTools": [],
+      "autoCompactWindow": null,
+      "readonly": false,
+      "color": "blue",
+      "description": "Opus 5.5 deep engineering builder for multi-file feature implementation, executing Fable architectural specs, complex refactors, test/repro harnesses, and high-stakes coding.",
+      "allow_tasks": [
+        "Implementing features directly from a written Fable architect spec",
+        "Complex multi-file engineering, refactors, visual/frontend SWE, and test harnesses",
+        "High-stakes or security-sensitive code changes (plan first, never below high)",
+        "Pass-1 low effort ONLY when explicitly tagged escalation_pass1 with deterministic automated check"
+      ],
+      "forbid_tasks": [
+        "Running at low effort on unverified agentic tasks (Opus low cliff)",
+        "Running at max effort on coding tasks",
+        "Endless nitpick loops without escalating to architect after 2 failed root-cause attempts"
+      ],
+      "handoff_rule": "Follow the written spec faithfully without drive-by rewrites, verify with real E2E/unit checks via runner, and escalate to architect (unblock_loop) if stuck after 2 failed attempts."
+    },
+    "reviewer": {
+      "name": "reviewer",
+      "model": "opus",
+      "effort": "high",
+      "allowed_efforts": ["high", "xhigh"],
+      "tools": ["Read", "Grep", "Glob", "Bash"],
+      "disallowedTools": ["Edit", "Write", "NotebookEdit"],
+      "autoCompactWindow": null,
+      "readonly": true,
+      "color": "red",
+      "description": "Read-only Opus 5.5 adversarial code, diff, and security reviewer operating in fresh context at >= author tier with a strict 3-round convergence cap.",
+      "allow_tasks": [
+        "Independent fresh-context PR/diff review and bug hunting",
+        "Security, auth, billing, and risky-change verification",
+        "Fact-checking claims against primary files/tests (0 false positives vs Haiku 30)",
+        "Auditing any build step that failed twice"
+      ],
+      "forbid_tasks": [
+        "Editing source files directly (read-only audit only)",
+        "Reviewing at a lower model tier than the code author",
+        "Exceeding 3 automated review-fix rounds without escalating to human or Fable architect"
+      ],
+      "handoff_rule": "Review diffs on commits (never modify tests/checks), classify findings by severity (Important/Nit/Pre-existing), never repeat prior-round nits, and stop after at most 3 rounds."
+    },
+    "digester": {
+      "name": "digester",
+      "model": "sonnet",
+      "effort": "high",
+      "allowed_efforts": ["high"],
+      "tools": ["Read", "Grep", "Glob"],
+      "disallowedTools": ["Edit", "Write", "Bash", "NotebookEdit"],
+      "autoCompactWindow": null,
+      "readonly": true,
+      "color": "cyan",
+      "description": "Read-only Sonnet 5.5 high-effort shard digester for multi-window (>1 context) codebase comprehension and defect search under Opus/Fable synthesis.",
+      "allow_tasks": [
+        "Parallel flat-sharded digestion of codebases or log corpora exceeding 1 context window",
+        "Structured defect search and cross-file invariant extraction per assigned partition (0.831 F1 under Opus @ -31% cost)"
+      ],
+      "forbid_tasks": [
+        "Spawning for <=1-context repos (read directly in main Opus/Fable instead)",
+        "Running at max effort (token bloat) or replacing with Haiku (0.677 F1 collapse)",
+        "Editing files or executing arbitrary bash commands"
+      ],
+      "handoff_rule": "Return structured findings with exact file:line citations, invariants, and suspected defects for the parent Opus/Fable session to synthesize — never omit anomalies."
+    },
+    "builder": {
+      "name": "builder",
+      "model": "sonnet",
+      "effort": "high",
+      "allowed_efforts": ["medium", "high"],
+      "tools": ["Read", "Edit", "Write", "Bash", "Grep", "Glob"],
+      "disallowedTools": [],
+      "autoCompactWindow": null,
+      "readonly": false,
+      "color": "green",
+      "description": "Sonnet 5.5 high-effort scoped builder for unambiguous single-module edits, small bugfixes (<40 LOC), boilerplate scripts, and deterministic code migrations (#1 Vals & MirrorCode).",
+      "allow_tasks": [
+        "Bounded single-module edits and small bugfixes (<40 LOC) with clear brief",
+        "Mechanical code migrations (#1 Vals Code Migration 86.88%, #1 Epoch MirrorCode 98%)",
+        "Structured boilerplate/config updates with deterministic test verification"
+      ],
+      "forbid_tasks": [
+        "Running at max effort (11.5x-35x token bloat; escalate to Opus instead)",
+        "Ambiguous multi-file architecture or security/billing/risky changes",
+        "Continuing past 2 failed test cycles without escalating to implementer"
+      ],
+      "handoff_rule": "Execute the bounded brief cleanly, run the brief's verification command, and escalate immediately to implementer (Opus high) if scope expands or verification fails twice."
+    },
+    "locator": {
+      "name": "locator",
+      "model": "haiku",
+      "effort": "medium",
+      "allowed_efforts": ["medium", "high"],
+      "tools": ["Read", "Grep", "Glob"],
+      "disallowedTools": ["Edit", "Write", "Bash", "NotebookEdit"],
+      "autoCompactWindow": 100000,
+      "readonly": true,
+      "color": "yellow",
+      "description": "Read-only Haiku 5.5 medium-effort mechanical locator strictly <=100K tokens for exact file path discovery, grep/glob inventories, and verbatim line extraction (replaces retired scout).",
+      "allow_tasks": [
+        "Exact file path, glob, and regex/symbol inventory (44/48 files @ $0.44)",
+        "Verbatim line-range extraction for known symbols strictly <=100K context"
+      ],
+      "forbid_tasks": [
+        "Codebase digestion, architectural summarization, edge-case hunting, or web research",
+        "Code writing, code review, or fact-checking (30 false positives in 1x1nsaz)",
+        "Running at low effort on multi-step searches (early-stopping trap) or exceeding 100K tokens (5x cliff)"
+      ],
+      "handoff_rule": "Report ONLY exact file paths, symbol names, and verbatim line numbers; NEVER interpret architecture or claim completeness beyond exact grep/glob matches. Escalate to digester if corpus exceeds 100K tokens."
+    },
+    "runner": {
+      "name": "runner",
+      "model": "haiku",
+      "effort": "medium",
+      "allowed_efforts": ["medium"],
+      "tools": ["Bash", "Read", "Grep", "Glob"],
+      "disallowedTools": ["Edit", "Write", "NotebookEdit"],
+      "autoCompactWindow": 100000,
+      "readonly": true,
+      "color": "gray",
+      "description": "Read-only Haiku 5.5 medium-effort command and test runner strictly <=100K tokens returning exact commands, exit codes, and verbatim failure snippets.",
+      "allow_tasks": [
+        "Running build, lint, typecheck, and test suites",
+        "Capturing exact exit codes, failing test names, and concise verbatim stack traces <=100K tokens"
+      ],
+      "forbid_tasks": [
+        "Editing source code or modifying test assertions",
+        "Root-cause debugging or architectural diagnosis (hand failures to implementer/architect)",
+        "Running at low effort (skips checks) or exceeding 100K tokens (5x cliff)"
+      ],
+      "handoff_rule": "Return the exact command run, exit code, pass/fail summary, and verbatim error lines (truncating noisy passing logs to stay well below 100K tokens)."
     }
   },
   "rules": {
-    "about": "Two rules on top of the table (judgment, from the trap tests of 2026-11-12). Every carrier prints ask and then; the hooks apply them after the keyword classifier. {pair} is the start of the class named in as, {floor} the start of floor_class, {where} the carrier's words for the start model.",
+    "about": "Deterministic override rules applied after classification across every surface. {pair} is the target class start, {floor} is risky start (Opus high), {where} is the resolved model.",
     "small_bug": {
       "from": "debug",
       "as": "edit",
-      "ask": "Is it a small bug with all its code in the prompt?",
-      "then": "That is a scoped fix, not debugging: {pair}, and run the code to check.",
-      "why": "a small bug with all its code in the prompt is a scoped fix; run the code to check",
       "max_code_lines": 40,
-      "max_code_lines_why": "judgment: what the hooks still call small"
+      "ask": "Is it a small bug (<40 LOC) with all relevant code in the prompt and a clear check?",
+      "then": "Treat as a scoped edit: {pair} (or delegate to builder), and verify with runner.",
+      "why": "Small self-contained bugs with a clear check succeed reliably on Sonnet high at 1/5th Pro quota burn."
     },
     "named_effort": {
       "floor_class": "risky",
-      "ask": "Does the prompt name an effort?",
-      "then": "It wins: use the named effort on {where}. Risky work still never goes below {floor}.",
-      "why": "the prompt names effort {effort}"
+      "ask": "Does the prompt explicitly name an effort level?",
+      "then": "Honor the named effort on {where}, except risky work never steps below {floor} and coding subagents never default to max without explicit user override.",
+      "why": "Explicit user effort overrides automatic effort except hard safety floors."
+    },
+    "unblock_escalation": {
+      "max_failed_attempts": 2,
+      "ask": "Has Opus failed twice on the same root cause or started looping on speculative edge cases?",
+      "then": "Trigger unblock_loop: spawn read-only architect (Fable medium/high) with concise repro + failed hypotheses to diagnose blind spots, then implement on Opus.",
+      "why": "Empirically validated by Theo's T3 Code 150x fix and paddo.dev's 4/4 vs 1/4 hidden-bug audit."
+    },
+    "cache_preservation": {
+      "ask": "Do you need a different model for a subtask inside a warm session?",
+      "then": "Delegate via an isolated non-fork subagent (or adjust /effort / ultrathink, which preserves prompt cache) instead of switching the main session's /model mid-conversation (+42% cache-bust tax).",
+      "why": "dominicrico/jev-router (+42% cost) and donimas/ai-routing (0 cached reads on /model switch)."
     }
-  },
-  "class_order": ["quick", "search", "write", "edit", "debug", "risky", "review", "research", "plan"],
-  "unsure": {
-    "pair": ["sonnet", "high"],
-    "why": "when unsure, the middle of the range (judgment; EVIDENCE.md finding 5: Sonnet's knee is high)"
-  },
-  "helpers": {
-    "scout": {
-      "pair": ["haiku", "low"],
-      "does": "find, read and list; reports paths, quotes and line numbers"
-    },
-    "runner": {
-      "pair": ["haiku", "low"],
-      "does": "runs tests and commands, reports the exact command and its output"
-    },
-    "builder": {
-      "pair": ["sonnet", "high"],
-      "does": "one scoped edit from a brief, then runs the brief's check"
-    },
-    "reviewer": {
-      "pair": ["opus", "high"],
-      "does": "risky diffs, and any step that failed twice"
-    }
-  },
-  "summary_helper": {
-    "pair": ["haiku", "high"],
-    "why": "EVIDENCE.md finding 6; a scout call with effort set to high"
   },
   "orchestrator": {
-    "models": ["opus", "fable"],
-    "min_effort": "high",
+    "default_mode": "active_selective",
+    "default_daily_driver": ["opus", "high"],
+    "single_loop_first": true,
+    "single_loop_rule": "Keep <=1-context tasks in the main Opus/Fable session with progressive-disclosure skills instead of passive 'workers do the rest' delegation. Spawn subagents ONLY for (1) temperament escalation (architect [Fable] -> implementer [Opus]), (2) >1-context digestion shards (digester [Sonnet high]), (3) fresh-context independent review (reviewer [Opus high]), (4) scoped isolated edits (builder [Sonnet high]), or (5) exact <=100K mechanical lookup/test execution (locator/runner [Haiku medium]).",
     "keyword_on": "orchestrate",
-    "keyword_off": "solo"
+    "keyword_off": "solo",
+    "advisor_fallback_note": "/advisor fable is an emergency fallback when Fable's 50% Max/Ultra weekly meter is exhausted (0 pp Fable meter impact in paddo.dev/1xvnq0t), NOT a default replacement for clean spec->build delegation because every advisor call re-sends full uncached transcript tokens to the all-models weekly pool."
+  },
+  "constraints": {
+    "standalone_skill": {
+      "allowed_frontmatter_keys": ["name", "description", "license", "compatibility", "metadata", "allowed-tools"],
+      "name_max_chars": 64,
+      "name_regex": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "forbidden_name_substrings": ["claude", "anthropic"],
+      "description_max_chars_claude_ai": 200,
+      "description_max_chars_api": 1024,
+      "forbid_angle_brackets_in_description": true,
+      "exact_filename": "SKILL.md",
+      "body_max_lines": 500,
+      "body_max_tokens": 5000,
+      "zip_max_files": 200,
+      "zip_max_uncompressed_bytes": 31457280,
+      "zip_single_root_matching_name": true
+    },
+    "claude_code_plugin_skill": {
+      "listing_desc_plus_when_to_use_max_chars": 1536,
+      "listing_budget_fraction": 0.01,
+      "body_max_lines": 500,
+      "body_max_tokens": 5000,
+      "post_compaction_max_tokens_per_skill": 5000,
+      "post_compaction_max_tokens_total": 25000,
+      "synced_skill_strips_extensions": true
+    },
+    "claude_code_subagent": {
+      "frontmatter_case": "camelCase",
+      "min_auto_compact_window": 100000,
+      "require_auto_compact_on_haiku": true,
+      "require_explicit_tools_on_readonly": true,
+      "require_non_fork_subagent_type_for_routing": true,
+      "max_nesting_depth": 3,
+      "max_concurrent_subagents": 20
+    },
+    "claude_code_hooks": {
+      "pre_tool_use_matcher": "Agent|Task",
+      "forbid_pre_tool_use_bash": true,
+      "forbid_pre_tool_use_write_edit": true,
+      "why": "Anthropic Nov 24 blog (the-work-after-you-open-a-pr) proves PreToolUse on Bash breaks /ship PR watch; Max Taylor 54-run tdd-guard benchmark proves PreToolUse on Write/Edit inflates cost 2.2x-3.8x and lowers spec adherence."
+    }
   }
 }

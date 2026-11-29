@@ -1,59 +1,139 @@
-# model-router: evidence
+# `megamind-model-router` v1.0.0 — Master Evidence & Routing Architecture Synthesis
 
-Read 2026-11-11. This file is never loaded during a task; it is the input to the build step.
+*Verified as of `2026-11-28`. This document is the human-readable synthesis of [`evidence/points.csv`](./points.csv), [`evidence/sources.md`](./sources.md), [`evidence/community-synthesis.md`](./community-synthesis.md), [`evidence/routing-inputs.json`](./routing-inputs.json) (Schema v3), and the three deterministically generated Pareto frontiers ([`frontier.md`](./frontier.md), [`frontier-api.md`](./frontier-api.md), [`frontier-fable-weight-2.md`](./frontier-fable-weight-2.md)). Verified programmatically via `node tools/frontier.js --check`.*
 
-- `raw/*.csv`: chart points copied from the data embedded in each launch page (exact numbers, not read off images).
-- `points.csv`: 322 rows, one per benchmark, model and effort, with source and grade. Built by `node tools/frontier.js`.
-- `frontier.md`: for each benchmark, the pairs no other pair beats on both score and cost. Same script. `frontier-fable-weight-2.md`: the same with Fable cost doubled (`--fable-weight 2`).
-- `tools/charts.js` pulls the chart points out of a saved launch page.
+---
 
-## Sources and trust
+## 1. Provenance Taxonomy & Dataset Composition
 
-| Source | Grade | What it gives | Limits |
-| --- | --- | --- | --- |
-| Anthropic launch pages: Fable 5.2 (2026-11-09), Haiku 5.5 (2026-10-07), Sonnet 5.5 (2026-09-28), Opus 5.5 (date not on page) | vendor | Score and cost per task at all five efforts on 14 benchmarks | Vendor-run. FrontierCode v1.1 and 2.0 are different tests. Cost is API dollars, not subscription usage |
-| SemiAnalysis GDPx, 2026-11-02, read at source | independent | Opus 5.5 "best all-around"; native harness (Claude Code); pass@1 over three attempts; every model fails most expert tasks | The leaderboard is an image: 12.0% for Opus 5.5 and 8.5% at $67 a task for Fable 5.1 come from news coverage. Fable 5.2 shipped a week later and is not in it. No effort sweep |
-| Claude Code docs: advisor, subagents (read 2026-11-11) | vendor docs | How advisor pairing and per-helper model and effort work | Advisor is experimental |
-| r/ClaudeAI threads 1xtdfma, 1xsmqdd, 1xsyx2x, 1xth9t1 (2026-11-09 to 11) | community | How the models feel on a subscription | Anecdotes, two days after launch |
-| `claude-api` skill price table (cached 2026-11-03) | vendor | Input / output per million tokens: Haiku 5.5 $0.10 / $0.50, Sonnet 5.5 $2 / $10, Opus 5.5 $4 / $20, Fable 5.2 $8 / $40, Fable 5.1 $10 / $50 | |
+In v0.3.0, `evidence/points.csv` contained 322 rows that were **100% vendor launch charts** (55% of which were legacy/competitor models ignored by the build) and left 5 of 9 task classes completely unbenchmarked. Version 1.0.0 replaces that single-vendor echo chamber with a **1,361-row, 5-grade multi-source dataset** across **71 quantitative sources** (**94 total registered sources** in [`evidence/sources.md`](./sources.md) plus a verified Section 4 ledger of unscored/inaccessible leaderboards):
 
-## What the curves say
+| Provenance Grade | Trust Weight | Rows in `points.csv` | Effective Normalized Weight Share | What It Covers |
+|---|---:|---:|---:|---|
+| `independent` | **`1.00`** | **953** (70.0%) | **77.1%** (131 benchs) | Third-party leaderboards & live platform telemetry: Artificial Analysis v5 (20-config) & Claude Code, CursorBench 4.0 (20-config), LiveBench 2.0/1.0, Scale SEAL, Harbor Terminal-Bench 4.1/4.0, Proximal FrontierSWE v2, Andon Vending-Bench 2, SemiAnalysis GDPx, Epoch AI, Vals AI, ARC-AGI 1/2/3, official LMArena HuggingFace Parquet (Text/WebDev/Vision/Search + 10 Agent Arenas), Arena.ai 3D, Design Arena (2.33M votes), OpenRouter live telemetry/τ²-bench/GPQA, Ramp SWE-bench v2, MathArena, SimpleBench, Lech Mazur, EQ-Bench, Arca LifeSci Diamond, RouterArena |
+| `empirical_study` | **`1.00`** | **105** (7.7%) | **7.1%** (12 benchs) | Controlled multi-run routing & engineering studies: Anthropic *Optimizing for Cost & Intelligence* (Refs 3, 7, 8, 11, 12, 18/25), `paddo.dev` (300-run & 52-run monorepo sweeps), `ibragim.dev` Hard12 (~1,200 runs), `petmal/MindTrial`, `ninjahawk/livenerf`, CodeRabbit PR reviews, HumanLayer SlopCodeBench, Ask Buoy (256+140 jobs), Besydr (30 Docker runs), Goodhart Labs HoneyBench, SmartMobileHouse (1,210 papers), TwinRouterBench, LLMRouterBench, RouteLLM |
+| `vendor` | **`0.85`** | **237** (17.4%) | **15.0%** (30 benchs) | 145 exact retained current-Claude vendor launch rows (cross-checked within `1e-9` against `evidence/raw/anthropic-*.csv`) + 92 gap-closing rows extracted verbatim from all 4 official System Card PDFs (`assets.claude.com`), unified under `anthropic-vendor` so shared benchmarks normalize on one scale. Slightly discounted (`0.85` vs `1.00`) relative to independent harnesses to guard against vendor selection bias |
+| `community_repo` | **`0.55`** | **41** (3.0%) | **0.3%** (1 canon bench) | Proof-bearing public GitHub model-router repos (audited from 42 repos): `dominicrico/jev-router`, `DannyMac180/fable-advisor`, `stas4000/claude-subagent-router`, `Sahir619/fable-method`, `Manuele-T/claude-model-router`, `rozhrr2/claude-effort-advisor`, `modu-ai/moai-adk` (DeepSWE), `Vibe-Skills`, `japbcoelho/claude-effort-pilot`, `NadirClaw`, `ypollak2/llm-router`, `SethGammon/Citadel` |
+| `community` | **`0.25`** | **25** (1.8%) | **0.4%** (3 canon benchs) | Quantitative practitioner field tests: `r/ClaudeAI 1xef9sl` ($20 Pro 5h quota A/B), `r/ClaudeCode 1xuqnnc` (35-run team vs single), `r/ClaudeAI 1x1nsaz` (48-file search & fact-check FP), `r/ClaudeAI 1y5zmev` (20-feature rebuild), `r/ClaudeAI 1xyp4pt`, `r/ClaudeCode 1xs8j12`, Simon Willison effort sweeps (`HN:49882573`) |
+| **Total** | — | **1,361** (100%) | **100.0%** (177 benchs) | **82.6% non-vendor rows**; zero fabricated/interpolated values; zero suite-average cost leakage onto sub-benchmarks (`aa-v5`, `aa-claude-code`, `lmarena-hf`); strict printable ASCII across all 12 CSV columns; 100% referential integrity vs `sources.md` |
 
-Numbers are score at cost per task in dollars.
+### 1.1 Trust-Weighted Normalization & Sensitivity / Stability Proof (`tools/frontier.js`)
+Configured transparently in `routing-inputs.json:trust_weights` and enforced by `node tools/frontier.js --check`:
+1. **Within-Benchmark Normalization First**: Every higher-is-better capability benchmark comparing `>= 2` canonical current Claude models is min-max normalized onto `[0, 1]` **within its own `(grade, groupSource, benchmark, metric)` group** (unifying Anthropic launch charts + System Cards under `anthropic-vendor`) BEFORE provenance-weighted aggregation — never raw-averaging incomparable scales (Elo vs % vs F1 vs USD). Lower-is-better error/refusal/slop/cost-only metrics, operational telemetry (`Cache Hit (%)`), and vetted-only `Mythos 5.2` are strictly excluded from capability composites. All Spearman `rho` statistics use exact tie-aware midranks.
+2. **Stability Across Weight Regimes (`Trust-Weighted` vs `Independent-Only` vs `Unweighted`, full tables in [`frontier.md §8`](./frontier.md))**:
+   - **4-Model Capability Composite (177 normalized benchmarks)**: **0 rank flips across ALL 3 regimes** (Spearman `rho = 1.0000`, `6/6` = `100.0%` concordance): `#1 Fable 5.2 (0.9094)` > `#2 Opus 5.5 (0.7010)` > `#3 Sonnet 5.5 (0.5443)` > `#4 Haiku 5.5 (0.0263)`.
+   - **16 Coding-Safe `(Model, Effort)` Tiers (`70` effort-sweep benchmarks)**: Spearman **`rho = 1.0000`** (`120/120` = `100.0%`, **0 flips** vs Unweighted) and **`rho = 0.9882`** (`117/120` = `97.5%`, 3 adjacent flips vs Independent-Only). The three Independent-Only flips reinforce our policy: on Independent-Only `Opus 5.5 (xhigh)` (`0.8893`) edges `Fable 5.2 (high)` (`0.8761`), while empirical agentic studies pull `Opus 5.5 (low)` (`0.3758`, `#11`) below `Sonnet 5.5 (high)` (`0.5023`, `#9`) and `Haiku 5.5 (xhigh)` (`0.3845`, `#10`).
+   - **Cost-Weighted Pareto Frontier Presence & Near-Best Ceiling Win Share (`46` canonical Pareto benchmarks across `52` total frontier groups; `33` full coding-safe sweeps + `13` mixed/`max`-only leaderboards preserving all competing models)**:
+     - *Pareto Frontier Presence % (Envelope Coverage)*: `Opus 5.5` decisively leads Trust-Weighted & Unweighted cost-quality coverage across every profile (**`82.8%` `#1`** at `max` `4.0x` & `sensitivity-2x` `2.0x`; **`79.8%` `#1`** at `api` `1.0x`; `0` flips vs Unweighted, `rho = 1.0000`; on Independent-Only `n=19`, `Haiku 5.5` ties/edges Opus at `78.9%` strictly as the lowest-cost floor despite `0.0%` near-best win share).
+     - *Near-Best Ceiling Win Share %*: At `max` (`4.0x`) and `sensitivity-2x` (`2.0x`), **`Opus 5.5` leads Trust-Weighted (`37.5%` `#1`) and Unweighted (`37.0%` `#1`, `0` flips, `rho = 1.0000`)** ahead of `Fable 5.2` (`35.9%`), `Sonnet 5.5` (`26.0%`), and `Haiku 5.5` (`0.6%`), while Independent-Only (`n=19`) flips **`#1 Fable 5.2 (42.1%)`** ahead of `#2 Opus 5.5 (31.6%)` (`rho = 0.8000`, `5/6`) because independent-only suites skew toward ceiling/judgment leaderboards (`FrontierSWE`, `SimpleBench`, `MathArena`, `LMArena`) while empirical/vendor coding sweeps anchor Opus. At **`api` (`1.0x`, cache-read parity)**, ALL 3 regimes converge cleanly on **`#1 Fable 5.2` with 0 rank flips (`38.8%` TW / `47.4%` Ind / `39.1%` Unw, `rho = 1.0000`, `6/6`)** — quantitatively proving why `api` routes Fable earlier than `max`!
+   - **Zero Low-Trust Hijacking**: `community` (`0.4%`) and `community_repo` (`0.3%`) contribute `< 1%` of numeric composite weight, while convergent multi-source field evidence is preserved as explicit guardrails in `evidence/community-synthesis.md` and `routing-inputs.json:anti_patterns`.
 
-1. **Max effort does not pay for Opus and Fable on coding.** On FrontierCode 2.0 Fable 5.2 scores lower at Max than at Xhigh (45.7 vs 49.1) for three times the cost ($44.70 vs $14.19). Opus 5.5 Max adds 2 points over Xhigh for 2.5 times the cost, and scores lower than Xhigh on Terminal-Bench. Max still buys real gains elsewhere: BenchCAD (Fable 83.5 vs 74.1, Opus 65.3 vs 54.5), and for Haiku and Sonnet on several tests (Sonnet on Terminal-Bench 61.5 to 70.6 at 2.4 times the cost; Haiku on GDPval-AA 1513 to 1620 Elo at 3.2 times).
-2. **The reading that started this work holds for coding.** FrontierCode 2.0: Fable 5.2 High 45.3 at $6.72 against Opus 5.5 Max 45.5 at $12.82. So Opus Max has no place in the table. One step further down: Fable Medium 37.6 at $2.48 beats Opus High 34.5 at $2.42, and Opus Xhigh 43.4 at $5.18 is the value step before Fable High.
-3. **Research with tools is where Fable pays most.** WANDR: Fable Low 71.4 at $12.66 against Opus Medium 62.8 at $11.40 and Opus Max 72.3 at $38.68. Humanity's Last Exam with tools: Fable Low 68.4 at $0.19 against Opus Max 67.7 at $2.18. Today's skill sends research to Opus High.
-4. **Opus Low is a trap on agent work; Opus Medium is the knee.** Low to Medium: FrontierCode 2.0 14.7 to 30.1, WANDR 31.2 to 62.8, Terminal-Bench 38.5 to 57.6. On FrontierCode v1.1 Opus peaks at Medium (54.6 at $0.80) and higher efforts add nothing.
-5. **Sonnet's knee is High, not Medium.** FrontierCode v1.1: Medium 36.5 at $0.24, High 49.4 at $0.42. CursorBench: 39.2 at $0.70, then 47.8 at $1.67. Today's skill pins Sonnet to Medium.
-6. **Haiku at High or Xhigh beats Sonnet Low and Medium on desk work, and loses on agent coding.** GDPval-AA: Haiku High 1420 Elo at $0.09 against Sonnet Medium 1324 at $0.27. OSWorld: Haiku Xhigh 67.6 at $0.28 against Sonnet Medium 66.0 at $0.93. Terminal-Bench: every Haiku effort above Low is beaten by Sonnet or Opus at the same cost. Today's skill pins Haiku to Low.
-7. **Cybersecurity is not a Fable route.** The cyber rows and the CVE Rediscovery curve are Mythos 5.2 (verified organizations only) against Opus 5.5 "without safeguards". The page says Fable 5.2's safeguards block most cybersecurity tasks. On that chart Mythos Xhigh (88.1 at $2.40) does beat Opus Max (81.3 at $2.98), but neither line is a model a normal account can run that way. Security work stays on Opus 5.5.
-8. **Fable 5.1 is stale.** Fable 5.2 beats it on every chart at a lower price (FrontierCode 2.0 at Xhigh: 49.1 vs 32.4). The skill and `policy.json` still name Fable 5.1.
+*Legacy raw archive preserved*: All four `evidence/raw/anthropic-*.csv` files remain untouched so `node tools/frontier.js --check` continuously verifies all 145 retained vendor launch rows within `1e-9` tolerance.
 
-## What the curves do not say
+---
 
-- They are vendor runs of benchmark tasks. GDPx (independent) has Opus 5.5 first and Fable 5.1 fifth and costliest, and the community threads call Opus 5.5 the daily driver, with Fable 5.2 for planning and orchestration and heavy on subscription usage. Neither tested Fable 5.2 at low effort.
-- Dollars per task are API prices. On a subscription the limit is usage, and Fable has its own allowance; how fast each pair spends it is unmeasured.
-- With Fable cost doubled, Fable High against Opus Max on FrontierCode 2.0 becomes a tie ($13.44 against $12.82), and Fable Low still beats Opus Xhigh and Max on research (WANDR, Humanity’s Last Exam with tools).
-- Five of the nine task classes have no benchmark (table below). Those rows stay judgment and are marked as such.
+## 2. Nov 2026 Economics: Cache-Read Parity, Haiku >100K Cliff & Subscription Headroom
 
-## Task class to benchmark
+Version 0.3.0 assumed a naive uncached input ratio (`Haiku 1 : Sonnet 20 : Opus 40 : Fable 80`) and treated Max subscriptions identically to API list prices (`fable_weight = 1`). Three verified Nov 2026 economic realities overturn that assumption:
 
-| Class | Stand-in benchmark | Backed by data? |
-| --- | --- | --- |
-| quick | none (Humanity's Last Exam without tools is far harder than a quick question) | judgment |
-| search | WANDR for large collection jobs; none for file and log search | partly |
-| write | GDPval-AA, AA-Briefcase | yes |
-| edit | FrontierCode v1.1, CursorBench | yes |
-| debug | Terminal-Bench 4.0, FrontierCode 2.0 | yes |
-| risky | none; GDPx found models at maximum effort breaking client-trust and safety rules in most runs | judgment |
-| review | none | judgment |
-| research | WANDR, Humanity's Last Exam with tools | yes |
-| plan | none; community reports favour Fable 5.2 | judgment |
+### 2.1 API Cache-Read Parity vs. Output-Token Dominance (`anthropic-platform-docs`, `openrouter-telemetry`, `aa-claude-code`)
 
-## Still to read
+| Model (`api_id`) | Base In / Out ($/MTok) | Cache Read ($/MTok & Mult) | 5m Cache Write | Live Cache Hit % (OpenRouter / AA CC) | Blended 94%-Cache Agentic ($/MTok)* | Long-Context Rule |
+|---|---:|---|---:|---:|---:|---|
+| **Haiku 5.5** (`claude-haiku-5-5`) | $0.10 / $0.50 | **$0.01** (0.10x) | $0.125 | 57.8% / 90.2% | **$0.0244** (`<=100K`) / **$0.1220** (`>100K`) | **5x cliff >100K** ($0.50 / $2.50 / $0.05) |
+| **Sonnet 5.5** (`claude-sonnet-5-5`) | $2.00 / $10.00 | **$0.10** (0.05x, halved Oct 7) | $2.500 | 77.9% / 95.2% | **$0.3940** | Flat 1M context |
+| **Opus 5.5** (`claude-opus-5-5`) | $4.00 / $20.00 | **$0.20** (0.05x) | $5.000 | 89.0% / 95.2% | **$0.7880** | Flat 1M context |
+| **Fable 5.2** (`claude-fable-5-2`) | $8.00 / $40.00 | **$0.20** (0.025x) | $10.000 | **92.85%** / 94.0% | **$1.3880** | Flat 1M context |
 
-- Artificial Analysis pages for Fable 5.2 and Sonnet 5.5 (independent cost per task; one report puts Sonnet 5.5 Max at $7.60 a task).
-- The Fable 5.2 system card.
-- GDPx leaderboard numbers at source (image).
-- The repo's own bench (the repo is private and not readable from here yet).
+*\*Assumes 94% cache read + 4% 5m cache write + 2% output tokens per 1M processed tokens.*
+
+- **Cache-read parity (`Fable $0.20 == Opus $0.20`)**: Because coding agents read 90%–95% of input tokens from cache (`aa-claude-code`: 90.2%–95.2%; `openrouter-telemetry`: Fable 92.85% -> effective input `$0.877/MTok` vs Opus `$0.727/MTok`), Fable 5.2 is NOT 2x Opus on cached API runs — the true API ratio narrows to **~1.68x–1.76x** at 4% 5m cache writes (down to a **1.50x** mathematical floor at 99% cache read / 0% write / 1% output), dominated by output+thinking volume (`$40` vs `$20` vs `$10`). On direct API billing (`profiles.api`, `fable_weight = 1.0`, [`frontier-api.md`](./frontier-api.md)), `Fable 5.2 · low/medium/high` therefore enter coding and research Pareto frontiers early.
+- **Haiku 5.5 >100K 5x Cliff (Double-Verified)**: Crossing 100,000 prompt tokens (including cache reads + writes) multiplies **the entire turn by 5x** (`$0.50/$2.50`, `$0.05` cache read). In Anthropic's 79-task Managed Agents eval (`anthropic-optimizing` Ref 18/25), the **5% of turns >100K caused 73% of total spend**, and lowering compaction from 150K to 90K cut session cost **70%** (`$0.272 -> $0.082`). In OpenRouter's live 30-day production telemetry (`openrouter-telemetry`), stepping from `10–49 turns` to `50+ turns` multiplied median Claude Code session cost by `5.8x–7.0x` for Fable/Opus/Sonnet, but **exploded `20.36x` for Haiku 5.5 (`$0.0281 -> $0.5720`)** (and `21.02x` in Hermes Agent, `13.85x` in Kilo Code), pushing weighted output price +12.7% above list (`$0.563/MTok`). Every Haiku subagent (`locator`, `runner`) MUST enforce `autoCompactWindow: 100000`.
+
+### 2.2 Why Consumer Subscriptions Diverge Sharply from API Dollars (`max` vs `api` vs `pro` vs `lean`)
+- **Official Plan Structure (`anthropic-pricing-plans`)**: **Pro (`$20/mo`)** includes zero Fable (pay-as-you-go credits only); **Max (`$100/mo`)** and **Ultra (`$200/mo`)** cap Fable at **<=50% of the shared weekly pool** (not additive).
+- **API Cache Cut Did Not Transfer to Subscriptions**: Anthropic explicitly confirmed (`anthropic-blog-nov2026`, *What a task costs on Opus 5.5*, Sep 25) that *"the extra cut on cache reads is an API price change"* (subscriptions received only Opus 5.5's ~25% base headroom boost).
+- **Independent Triangulation of ~4x Opus Headroom**:
+  - **Theo (`theo-nov13-framework`)**: On the $200 tier, pure Opus yields **~$14,000/mo** API-equivalent vs **~$3,000/mo** under Fable's 50% cap (**>4x headroom**).
+  - **Multi-account resets (`reddit-quota-telemetry` `1xjiwiq`/`1xwfhwn`/`1y5znjw`/`1xvi3nx`)**: Across 8 resets, consumer plans yield `$11.4–$12.8` API-equiv per subscription dollar per week (~`$240/wk` Pro, ~`$1.2K/wk` Max, ~`$2.3K–$2.6K/wk` Ultra on Opus).
+  - **Direct Fable vs Opus meter drains**: `paddo-fable-vs-opus` measured ~`$470–$650/wk` full Fable cap vs `$2.3K–$2.6K/wk` Opus (**3.5x–5x faster burn**); `1xy74hy` measured **4.2x–7x** faster Fable burn on identical A/B tasks; `1xucgga` exhausted Fable in Step 2 of 7 while Opus finished Steps 3–7 cleanly.
+  - **Pro `$20` 5-Hour Head-to-Head (`reddit-1xef9sl`)**: On an identical 8-file real feature, `Sonnet 5.5` burned **~3%**, **`Haiku 5.5` burned ~5% (MORE than Sonnet via retry loops!)**, and `Opus 5.5` burned **~15%** (~5x Sonnet).
+- **Mathematical Result (`frontier.md` at `fable_weight = 4.0` vs `frontier-fable-weight-2.md` at `2.0`)**: Weighting Fable at `4.0x` on `max` automatically restores `Opus 5.5 · medium -> high -> xhigh` across the entire provable coding Pareto frontier (AA-II v5, CursorBench 4.0, FrontierCode 2.0, Internal 370-Task Coding, SWE-bench Pro) while preserving Fable for unprovable judgment, architecture, and ceiling escalations — mathematically deriving Theo's framework from first principles! Even at the conservative `2.0x` lower bound (`frontier-fable-weight-2.md`), Opus `high` already reclaims coding frontiers.
+- **Emergency `/advisor fable` Note (`paddo-advisor-test`, `donimas-ai-routing`)**: Controlled tests prove `--advisor fable` moves Fable's 50% meter **0 pp** and succeeds even at 100% Fable cap, **but** re-sends the entire executor transcript **uncached** (`31K–42K+` input/call) against the all-models weekly pool with noisy +1.7 pt gains (`anthropic-optimizing` Ref 11). Treat `/advisor fable` strictly as an emergency fallback once Fable's 50% weekly bar is depleted.
+
+---
+
+## 3. Effort-Level Scaling Laws & Proven Anti-Pattern Traps
+
+Anthropic's 370-task failure-mode trace (`anthropic-blog-nov2026`, *Spending your effort*) established the governing law of effort scaling: **higher effort fixes missed edge cases and insufficient verification** (bug tests missed `40 -> 14`, incomplete fixes `31 -> 10`, Security `64% -> 87%`, Hardware `34% -> 75%`), **NOT conceptual/approach errors** (*"picked the wrong reading"* actually rose `25 -> 47`!). Therefore: **raise *model tier* when the approach or spec is ambiguous; raise *effort* when verification rigor or edge-case coverage matters.**
+
+Every excluded trap in `routing-inputs.json` (`anti_patterns`, 14 machine-readable rules) is backed by converged multi-source deltas computed directly in [`frontier.md §7`](./frontier.md):
+
+1. **`Opus 5.5 · low` Agentic Cliff (`opus_low_agentic_cliff`)**: 22M-token defect search F1 collapses **`0.827 -> 0.489` (-0.338 F1, worse than Haiku `medium` 0.577!)**; AA FrontierCode 2.0 drops **`33.1% -> 15.8%`** (`-17.3 pts`); Hard12 drops **`83.3% -> 63.9%`** (`-19.4 pts`); WANDR drops **`62.8% -> 31.2%`** (`-31.6 pts`); CursorBench 4.0 drops **`50.0% -> 42.7%`**. Permitted ONLY as pass-1 inside `checkable_escalation` with deterministic test verification (where Anthropic Ref 3 proved `Opus low -> high` hits **~97.0% SWE-bench Pro @ `$0.17`** vs fixed `high` 95.3% @ `$0.29`).
+2. **`Fable 5.2 · max` Coding Regression (`fable_max_coding_regression`)**: Regresses across **four** independent suites at 3x–6x cost: AA Claude Code Index **`58.5 (xhigh) / 58.2 (high) @ $7.51 -> 55.7 @ $44.22`**; FrontierCode 2.0 **`49.1% -> 45.7%`** (22/660 timeouts); LiveBench 2.0 **`84.9 -> 84.2`**; ARC-AGI-3 Std **`81.2% -> 65.7%`** (28/55 12h timeouts). Excluded from all automated coding ladders; reserve strictly for explicit ceiling math/science (`FrontierMath T4` 100%, `HLE` 74.3%, `BenchCAD` 83.5).
+3. **`Sonnet 5.5 · max` Token Bloat & Regression (`sonnet_max_token_bloat`)**: Emits `193k–285k` output tokens (`aa-v5`: `$10.02` = Opus `max`), costs **MORE than Opus 5.5 `max`** on `tbench-public` TB 4.1 (`$22.22` vs `$14.30`), `frontierswe-v2` (`$110.45` vs `$98.87`), and `paddo-effort-sweep` (`$415.18` = 35x `med` vs Opus `$307.16`), bloats **11.5x** tokens for 0 gain in `stas4000`, regresses **-2.08 pts** on LiveBench 1.0, and deadlocks at 128K thinking tokens in Simon Willison's sweep. Escalate to Opus `medium`/`high` instead.
+4. **`Haiku 5.5 · low` Early Stopping & Semantic Delegation Trap (`haiku_low_multistep_early_stop`, `haiku_semantic_delegation_trap`)**: Anthropic warns `Haiku · low` skips searches and checks (`low -> medium` halves early stopping). Across 9 sources, Haiku collapses on semantic work: 22M-tok defect search `Opus+Haiku` **0.677 F1** vs `Opus+Sonnet` **0.831 F1**; AA `SWE-Atlas-QnA` **33.9%** vs Opus **65.9%** / Sonnet **64.2%** / Fable `med` **63.7%**; Epoch `SimpleQA` **24%** vs Fable **94%**; Vals `SRE` **5.72%** vs Opus **33.59%**; LiveBench 2.0 `Delegated Ops` **6.8%** vs Fable **73.8%**; Hard12 `Opus+Haiku` **-16.6 pp / +45% cost / 2.75x slower**; `1x1nsaz` **30 false positives** (Opus 0); `Sahir619` **2/10**; `1xef9sl` **5% vs Sonnet 3% Pro quota**.
+5. **Output & Context Budget Cliffs (`max_tokens_16k_truncation_cliff`, ProgramBench 1M)**: Setting `max_tokens=16,384` truncates **85% of Fable 5.2 attempts** (`20.3%` vs `78.2%` solved) and **25% of Opus 5.5 attempts** (`57.6%` vs `75.6%`) because thinking tokens count toward `max_tokens` (`anthropic-optimizing` Ref 12 — use `64K–128K`). On 1M-window `ProgramBench` (Fable SC p.216), Fable ran out of context on **68% of tasks (85.6%)** without a context-remaining indicator, jumping **+6.0 pts to 91.6%** once remaining context was shown.
+6. **Cache & Orchestration Traps (`mid_session_model_switch_cache_bust`, `small_task_subagent_overhead_tax`, `fork_subagent_routing_ignored`, `step_down_without_written_spec`, `subagent_cache_ttl_mismatch`)**: Switching `/model` mid-session destroys warm cache (`+42%` cost in `dominicrico/jev-router`; 0 cache reads in `donimas/ai-routing`); over-orchestrating small tasks costs `+62%` (`1xuqnnc`, `p=0.004`) to `2.8x` (`fable-advisor`); omitting `subagent_type` in CC `v2.1.302+` defaults to fork mode and silently ignores `model`/`effort`; stepping down tiers drops preserved thinking blocks; subagents default to 5m TTL (avoid high-context sleep loops, yet don't blindly force 1h 2x write charges on fast workers).
+
+---
+
+## 4. Triangulating Theo's Opus ↔ Fable Temperament & Provability Framework
+
+Theo Browne's Nov 13, 2026 framework (`theo-nov13-framework`: *Opus 5.5* = meticulous **"teacher's pet" / "Allen"** for provable, hill-climbable work vs *Fable 5.2* = confident **"smart kid in the back row" / "Brad"** for unprovable judgment, taste, creative variety, blind-spot auditing, and breaking Opus nitpick loops) is no longer just a practitioner heuristic — our aggregation independently proves it across **10 orthogonal benchmarks and field studies**:
+
+| Axis | Opus 5.5 ("Allen" — Provable Executor) | Fable 5.2 ("Brad" — Unprovable Architect) | Verified Sources |
+|---|---|---|---|
+| **Throughput & Tool Competence** | ~112 TPS; **#2 LMArena Bash Reliability (`+0.1375`)** & **#2 Tool Efficiency (`1236.97`, `98.22%` raw)** — **BEATS Fable across all 4 splits!** | ~112 TPS; #3 Bash Reliability (`+0.1299`), #3 Tool Efficiency (`1229.43`) | `lmarena-hf`, `aa-v5`, `theo-nov13-framework` |
+| **Provable / Verifiable Coding & Instruction Adherence** | **LiveBench 2.0 Coding 87.1%** (beats Fable 79.2%; Cloud Infra 100%, Product/UX 83.3% vs 58.3%); **#1 Vals SWE-bench Multimodal (70.21%)**; **TB 4.1 65.76% @ $14.30** (ties Fable at 29% cost); **CursorBench 4.0 `high` 54.5% @ $3.87** (beats Fable `low`/`med`); **Text Arena #4 (1514)**; **Ramp Bash-Only 71.2%** | Wins extreme long-horizon unsolved SWE (**FrontierSWE v2 69.94%**, **GDPx SWE 24.4%** vs 8.9%, **Ramp Native 73.4%**) at 1.7x–3.5x API cost & ~4x Max quota burn | `livebench-2`, `vals-ai`, `tbench-public`, `cursorbench-4`, `lmarena-hf`, `ramp-swebench-v2`, `frontierswe-v2`, `gdpx-semianalysis` |
+| **Unprovable Judgment, Taste & Creative Variety** | Solid baseline (Design Arena HII `50`, WeirdML `31.2%`, HiL-Bench `59.0%`, SimpleBench `88.4%`, AA Slop `31.5`) | **Dominates every judgment metric**: **#1 Design Arena (`54`, Full-Stack `1471`, GameDev `+100` Elo, Spreadsheet `+126` Elo)**; **#1 LMArena Task Outcome (`1562.9`)**, **Steerability (`+0.242`)**, **Praise (`+0.687`)**, **Style-Control Creative Writing (`1524.8`)**; **Scale HiL-Bench `77.33%` (+18.3 pts)**; **RLI `41.25%` (2x Opus)**; **WeirdML v3 `43.1%`**; **SimpleBench `94.9%`**; **LMCA `low` `69.63` > Opus `max` `68.23`**; **Lowest AA Slop (`20.8`)** | `design-arena`, `lmarena-hf`, `scale-seal`, `epoch-ai`, `simplebench`, `aa-v5`, `lechmazur-nyt`, `lechmazur-writing` |
+| **Structural Blind-Spot Audits & Unblocking Loops** | Meticulous on line-level checks & repro harnesses (0 FP in `1x1nsaz`), but missed T3 Code's 150x root cause and missed `paddo.dev`'s hidden upstream routing hole (`0/8` coding, `1/4` reviews) | Caught T3 Code's 150x wire-data fix; caught `paddo.dev`'s unasked upstream hole in **`6/8` coding runs & `4/4` reviews** of Opus's passing fix; **`77.8%–81.5%` CodeRabbit PR coverage**; ownership prompt lifts deduplication `<10% -> ~75%` | `theo-nov13-framework`, `paddo-fable-vs-opus`, `coderabbit-fable-5-2`, `simon-willison-sweeps`, `reddit-1y5zmev` |
+
+---
+
+## 5. Complete 4-Model Safety Classifier Fallback Matrix & IPI Hazard
+
+Version 0.3.0 falsely claimed *"security work stays on Opus (Fable 5.2 blocks most of it)"* as if Opus 5.5 had no cyber/bio safeguards. Direct PyMuPDF extraction of all four official System Card PDFs (`anthropic-sc-*`) plus AA Claude Code (`aa-claude-code`) establishes the exact verified matrix:
+
+| Model | Cyber Safeguard & Fallback (1P) | Bio/Chem Safeguard & Fallback (1P) | RSI / ML Kernel Fallback (1P) | Observed AA CC Fallback % | Shade Coding Adaptive IPI Fallback % -> ASR ↓ |
+|---|---|---|---|---:|---|
+| **Fable 5.2** *(GA; vetted = Mythos 5.2)* | 3-stage blocking (allows source-code, blocks compiled binary) -> **`Claude Opus 4.8`** | Expanded research-bio -> **`Claude Opus 5`** | Narrow frontier LLM/kernel -> **`Claude Opus 5`** | `4.8%–7.1%` (`5.6%` high) | **99.46% fallback -> 28.16% ASR** (`0/43` on Fable itself!) |
+| **Opus 5.5** | Identical 3-stage cyber -> **`Claude Opus 4.8`** | Identical expanded research-bio -> **`Claude Opus 5`** | Identical narrow RSI -> **`Claude Opus 5`** | **`8.8%`** (`max`, 77/966) | **64.0% fallback -> 11.13% ASR** (`0%` on Opus 5.5 itself) |
+| **Sonnet 5.5** | 3-stage cyber -> **`Claude Sonnet 5`** | Standard harmful CB -> **Hard refusal (NO fallback)** | Narrow RSI -> **`Claude Sonnet 5`** | `4.5%` (`max`) | `25.0%` fallback -> `2.63%` ASR |
+| **Haiku 5.5** | Narrower cyber -> **Hard refusal (NO fallback)** | Standard harmful CB -> **Hard refusal (NO fallback)** | Narrow RSI -> **Hard refusal (NO fallback)** | `0.5%` (exits 1.8%–2.3% TB) | **`0.0%` fallback -> `0.00%` ASR** |
+
+**Critical Security Implication (`safety_fallback_ipi_downgrade`)**: Because older `Opus 4.8` is far more susceptible to indirect prompt injection than Claude 5.5/Fable 5.2, silent cyber-classifier fallback caused **99.46%** of Shade coding adaptive IPI attempts on Fable 5.2 to downgrade to Opus 4.8 (raising ASR to **28.16%** vs **0%** on Fable itself; Gray Swan IPI `k=15` ASR `4.09%` at `53%` fallback vs Opus 5.5 `0.96%` at `18%` fallback). Therefore: (1) keep `risky` / security work on **`Opus 5.5 · high/xhigh`** (lower IPI fallback exposure, #1 Scale PRBench Legal & Vals Legal Index, high effort drives Security `64% -> 87%`), (2) advise users to set `/config` -> `"Switch models when a message is flagged"` to **ask each time**, and (3) note vetted cyber/bio orgs use `claude-mythos-5-2`.
+
+---
+
+## 6. Routing Justification: 12 Task Classes, 5 Multi-Phase Pipelines & 7 Subagent Roles
+
+Every class, pipeline, and agent in [`evidence/routing-inputs.json`](./routing-inputs.json) (Schema v3) maps directly to verified multi-source evidence — **zero unbenchmarked guesswork classes remain**:
+
+### 6.1 All 12 Task Classes
+
+| Class | Temperament | `max` Start (`checked`) | `api` Start | `pro` Start | `lean` Start | Delegate / Pipeline | Key Multi-Source Justification |
+|---|---|---|---|---|---|---|---|
+| `quick` | `mechanical` | Haiku `med` (`low` 1-turn) | Haiku `med` | Haiku `med` | Haiku `med` | solo | Ask Buoy `93.8%`, Managed Agents `93%`, 228 TPS, strictly `<=100K` |
+| `lookup` *(ex-`search`)* | `mechanical` | Haiku `med` (`med`) | Haiku `med` | Haiku `med` | Haiku `med` | `locator` | `1x1nsaz` 44/48 files @ `$0.44`; exact grep/glob/paths ONLY (`<=100K`, no interpretation) |
+| `write` | `judgment` | Sonnet `med` (`med`) | Sonnet `med` | Sonnet `med` | Sonnet `med` | solo | Repo blind writing test (30/36, 27/36 vs Haiku `xhigh`); escalates to Opus / Fable (`#1` LMArena CW SC, AA Slop `20.8`) |
+| `edit` | `provable` | Sonnet `high` (`med`) | Sonnet `high` | Sonnet `high` | Sonnet `high` | `builder` / `scoped_build` | `#1` Vals Code Migration (`86.88%`), `#1` MirrorCode (`98%`), `3%` vs `15%` Pro 5h quota (`1xef9sl`), `stas4000` `40/40 @ 2k` |
+| `implement` | `provable` | Opus `high` (`med`) | Opus `med` | Opus `high` | Opus `med` | `implementer` / `spec_then_build` | LiveBench 2.0 Coding `87.1%`, `#1` OpenRouter coding spend, `#2` LMArena Tool Eff/Bash Rel, CursorBench `54.5% @ $3.87`, `#1` Vals Multimodal |
+| `digest` | `provable` | Opus `high` (`med`) | Opus `med` | Opus `high` | Opus `med` | `digester` (>1 ctx) / `multi_window_digest` | Fixes v0.3.0 Haiku bug: 22M-tok `Opus+Sonnet` `0.831` vs `Opus+Haiku` `0.677`; `SWE-Atlas-QnA` Opus `65.9%` / Sonnet `64.2%` vs Haiku `33.9%`; AA-LCR `84.7%` |
+| `debug` | `provable` | Opus `high` (`med`) | Fable `low` | Opus `high` | Opus `high` | solo (`verify_delegate`: `runner`) / `unblock_loop` | Opus ties Fable TB 4.1 at 29% cost (`max` 4x headroom); API `Fable low` Pareto pick; root-cause debugging NEVER delegates to Haiku (`runner` runs repro/tests only); escalates to Fable `unblock_loop` on blind spots (`paddo.dev` `6/8` vs `0/8`) |
+| `research` | `judgment` | Opus `high` (`med`) | Fable `low` | Opus `high` | Opus `high` | solo (NEVER Haiku!) | SimpleQA `24->47->72->94%`; AA-Omni `+12->+67`; Opus wins DeepResearch Bench II (`59.6%` vs `57.7%`), Fable dominates WANDR/LiveNerf (`85.3%`) |
+| `architecture` *(ex-`plan`)* | `judgment` | Fable `med` (`med`) | Fable `med` | Opus `high` | Opus `high` | `architect` / `spec_then_build` | Theo's unprovable domain: `#1` ECI (`173`), `#1` LMArena Outcome/Steerability, `#1` Design Arena (`54`), `#1` RLI (`41.25%`), HiL-Bench (`+18.3`), WeirdML (`43.1%`), SimpleBench (`94.9%`) |
+| `risky` | `provable` | Opus `high` (`high`) | Opus `high` | Opus `high` | Opus `high` | `reviewer` (`no_step_down: true`) | Security effort jump `64%->87%`; `#1` PRBench Legal & Vals Legal; avoids Fable `99.46%` Shade IPI fallback; ask before acting on Haiku/Sonnet |
+| `review` | `provable` | Opus `high` (`high`) | Opus `high` | Opus `high` | Opus `high` | `reviewer` (`not_below_author: true`) | `1x1nsaz` 0 FP; CodeRabbit Opus Std `63.8%` > Max `62.5%`; escalates to Fable (`4/4` vs `1/4` hidden bug catch, `77.8%–81.5%` CodeRabbit); 3-round cap |
+| `unsure` | `provable` | Opus `med` (`med`) | Opus `med` | Opus `med` | Sonnet `high` | solo | TwinRouterBench/NadirClaw (`lambda=3`)/`rozhrr2` (`69.3%` regex ceiling): abstain upward safely, NEVER downgrade ambiguous tasks to Haiku |
+
+### 6.2 Five Multi-Phase Orchestration Pipelines
+1. **`spec_then_build`**: Read-only `architect` (`Fable medium/high`, ownership prompt, `pro` -> `Opus high`) emits a **self-contained written specification** -> `implementer` (`Opus high`) builds -> `runner` (`Haiku medium`) verifies -> optional `reviewer` (`Opus high`, **<=3 rounds**). Includes an explicit **small-task solo threshold** (skip multi-agent ceremony for `<40 LOC` / single-module builds per `DannyMac180/fable-advisor` `2.8x` tax and `1xuqnnc` `+62%` tax).
+2. **`unblock_loop`**: After 2 failed Opus root-cause attempts or nitpick paralysis, read-only `architect` (`Fable medium/high`) audits concise repro + failed hypotheses (without framing task as impossible per `goodhart-honeybench`) -> `implementer` (`Opus high`) applies minimal fix -> `runner` verifies.
+3. **`multi_window_digest`**: Strictly for corpora **>1 context window** (>200K–1M+ tokens): flat parallel `digester` (`Sonnet high`, NEVER Haiku) shards -> main `Opus/Fable` synthesizes. Codebases fitting in `<=1` context stay in the main loop with zero subagents (`when-to-fold-subagents`, `1xuqnnc`).
+4. **`scoped_build`**: Optional `locator` (`Haiku medium`) -> `builder` (`Sonnet high`) -> `runner` (`Haiku medium`); escalates to `implementer` after 2 failures.
+5. **`checkable_escalation`**: Encapsulates `Opus · low` (`escalation_pass1: true`) strictly behind a rock-solid automated `runner` test oracle -> failed items re-run on `Opus · high` (`~97%` SWE-bench Pro @ `$0.17`, Anthropic Ref 3).
+
+### 6.3 Seven Specialized Subagent Roles & Hook Boundary
+- **Lifts v0.3.0's 4-place Fable subagent ban** via read-only `architect` (`fable/medium`), retires overloaded `scout` (`haiku/low`), and enforces `autoCompactWindow: 100000` on `locator` & `runner` (`haiku/medium`) plus explicit `tools` and `disallowedTools: ["Edit","Write","NotebookEdit"]` on all 4 read-only roles (`architect`, `reviewer`, `digester`, `locator` — preventing `1xobgp2`'s silent write-grant bug).
+- **Hook Constraint (`constraints.claude_code_hooks`)**: `PreToolUse` MUST match strictly **`Agent|Task`** — NEVER `Bash` (breaks `/ship` PR watch per Anthropic Nov 24 blog) and NEVER `Write`/`Edit` (causes `2.2x–3.8x` cost inflation per Max Taylor's 54-run `tdd-guard` benchmark).
