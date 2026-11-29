@@ -1,4 +1,4 @@
-# megamind-model-router: design and contracts (v1.1.0)
+# mega-router: design and contracts (v1.1.0)
 
 ## Mission
 

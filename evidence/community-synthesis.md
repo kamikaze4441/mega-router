@@ -1,4 +1,4 @@
-# Community, Public Model-Router Repo & Field Telemetry Synthesis (`megamind-model-router` v1.0.0)
+# Community, Public Model-Router Repo & Field Telemetry Synthesis (`mega-router` v1.0.0)
 
 *Compiled & verified: `2026-11-28`. Synthesizes **42 public GitHub model-router repositories**, **9 peer-reviewed/arXiv routing papers**, **OpenRouter 30-day live production telemetry**, **LMArena's 10 Agent Arenas** (millions of sessions), **Design Arena** (2.33M human votes), **55+ Reddit field threads across 8 subreddits**, **Hacker News engineering discussions**, **verified X/Twitter practitioner threads**, and **developer/harness engineering blogs**. Every `source_id` cited in backticks resolves to [`evidence/sources.md`](./sources.md) and backs quantitative rows in [`evidence/points.csv`](./points.csv).*
 
@@ -12,7 +12,7 @@ To move beyond vendor launch charts and untested prompt heuristics, we audited 4
 
 ### 1.1 Proof-Bearing Claude & General Model-Router Repositories (`community_repo`)
 
-| Repository (`source_id`) | Stars / Proof Scale | Core Verified Quantitative Finding | Direct Impact on `megamind-model-router` |
+| Repository (`source_id`) | Stars / Proof Scale | Core Verified Quantitative Finding | Direct Impact on `mega-router` |
 |---|---|---|---|
 | **`dominicrico/jev-router`** (`dominicrico-jev-router`) | 20★ · 25 warm-cache sessions, 147 token runs, 40 sealed hard runs | Mid-session `/model` switching cost **`$0.678` (+42% vs Always-Opus `$0.476`)** with cache guard off (6.4 switches, 167.7k rewrites) AND **`$0.674` (+42%)** even with stickiness on (1.0 switch, 80.7k rewrites). Uncapped `xhigh` blew hard-task Opus output tokens **33.7k -> 121.2k (+260%, +123% total cost)**. On 40 sealed hard tasks, `Sonnet 5.5` (`38/40 @ $2.47`) & `jev-lean` (`39/40 @ $2.54`) matched/edged `Opus 5.5` (`38/40 @ $6.54`, -61% to -62%). | Never switch the main session model mid-conversation; route distinct subtasks via isolated non-fork subagents. Cap default coding effort at `high` (never uncapped `max`). |
 | **`DannyMac180/fable-advisor`** (`dannymac-fable-advisor`) | 1,152★ · Live CC `2.1.325` Fable 5.2 + Opus 5.5 `/build` bench | **Real task-size threshold for Fable -> Opus orchestration**: On small single-module tasks (`t1-t3`, 12/12 pass), Fable 5.2 solo (`medium`) was **2.8x cheaper (`$4.30` vs `$12.09`) and ~3x faster** because orchestration/review overhead exceeded the task. On larger 4-part `t4` (4/4 pass), `/build` cut Fable spend **-21% (`$2.48` vs `$3.14`)**, offloading 30% (`$1.05`) to Opus — cutting effective Max subscription quota **-12.7% (`$10.97` vs `$12.56` at `fable_weight=4.0`)**. | Enforce `small_task_subagent_overhead_tax`: keep small single-module tasks solo; invoke `spec_then_build` (with Opus owning the main session and read-only Fable `architect` writing only the upfront spec) for multi-module builds! |

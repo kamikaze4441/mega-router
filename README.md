@@ -1,4 +1,4 @@
-# megamind-model-router
+# mega-router
 
 A Claude Code plugin and claude.ai skill that puts each task on the right model, effort and subagent. Version 1.1.0.
 
@@ -22,8 +22,8 @@ Claude reads a routing card at the start of a session and places every task in o
 
 **Claude Code plugin.** Needs Claude Code 2.1.321 or later for Fable 5.2, `Agent.effort` and `autoCompactWindow` (2.1.293 is the floor on Pro without Fable), and Node 18 or later as `node`.
 
-1. Run `/plugin marketplace add kamikaze4441/megamind-model-router`.
-2. Run `/plugin install model-router@megamind-model-router` and choose **user** scope.
+1. Run `/plugin marketplace add kamikaze4441/mega-router`.
+2. Run `/plugin install model-router@megamind-model-router` and choose **user** scope. The marketplace keeps its earlier name, so installs made before the repo was renamed keep updating.
 3. Start a new session. It should print `⚙ model-router 1.1.0 on (max plan)`, and `/model-router:route design a multi-tenant auth architecture` should show the `architecture` ladder with `model-router:architect` and `spec_then_build`.
 
 Settings:

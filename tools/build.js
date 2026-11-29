@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 "use strict";
-// megamind-model-router v1.1.0 — Single-Source-of-Truth Build & Drift Checker
+// mega-router v1.1.0 — Single-Source-of-Truth Build & Drift Checker
 // Zero external dependencies (Node 18+ built-ins ONLY: fs, path, crypto).
 //
 // Reads & validates:
@@ -4054,7 +4054,7 @@ function main() {
       };
       process.stdout.write(JSON.stringify(printReport, null, 2) + "\n");
     } else {
-      process.stdout.write(`=== megamind-model-router v${inputs.version} (Schema v${inputs.schema_version}) ===\n\n`);
+      process.stdout.write(`=== mega-router v${inputs.version} (Schema v${inputs.schema_version}) ===\n\n`);
       for (const clsName of inputs.class_order) {
         const c = inputs.classes[clsName];
         process.stdout.write(

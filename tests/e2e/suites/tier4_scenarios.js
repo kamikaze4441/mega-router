@@ -381,7 +381,7 @@ registerTest({
 
     // 3-4. Package ZIP & independent binary extraction + full Anthropic upload audit
     withTempDir("mmr-e2e-rel-", (tmpDir) => {
-      const zipPath = path.join(tmpDir, "megamind-model-router-1.1.0.zip");
+      const zipPath = path.join(tmpDir, "mega-router-1.1.0.zip");
       assertExitZero(
         runCli(PACKAGE_SCRIPT, ["--check", "--out", zipPath]),
         "Step 3 package-skill.js --check --out failed"

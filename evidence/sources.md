@@ -1,4 +1,4 @@
-# Evidence Sources & Provenance Ledger (`megamind-model-router` v1.0.0)
+# Evidence Sources & Provenance Ledger (`mega-router` v1.0.0)
 
 *Last verified: `2026-11-28`. Every quantitative row in [`evidence/points.csv`](./points.csv) and every benchmark citation in [`evidence/routing-inputs.json`](./routing-inputs.json) MUST resolve to a registered `source_id` in Sections 1–3 below with an exact matching `grade` and verified primary `https://` URL. Enforced programmatically by `node tools/frontier.js --check`.*
 

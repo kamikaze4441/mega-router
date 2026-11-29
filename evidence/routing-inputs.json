@@ -9,7 +9,7 @@
     "community_repo": 0.55,
     "community": 0.25
   },
-  "note": "Single source of truth for megamind-model-router v1.0.0 (Schema v3). Grounded in 1,361 verified multi-source data points across 71 sources with transparent provenance trust_weights (evidence/points.csv, evidence/sources.md, evidence/community-synthesis.md, evidence/EVIDENCE.md). Validated by tools/frontier.js --check and compiled into all surfaces by tools/build.js.",
+  "note": "Single source of truth for mega-router v1.0.0 (Schema v3). Grounded in 1,361 verified multi-source data points across 71 sources with transparent provenance trust_weights (evidence/points.csv, evidence/sources.md, evidence/community-synthesis.md, evidence/EVIDENCE.md). Validated by tools/frontier.js --check and compiled into all surfaces by tools/build.js.",
   "models": {
     "haiku": {
       "label": "Haiku 5.5",

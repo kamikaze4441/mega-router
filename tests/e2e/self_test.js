@@ -5368,7 +5368,7 @@ function runSelfTest(allTests) {
 function formatSelfTestReport(report) {
   const lines = [];
   lines.push("======================================================================");
-  lines.push("megamind-model-router E2E Harness --self-test");
+  lines.push("mega-router E2E Harness --self-test");
   lines.push("======================================================================");
   for (const c of report.checks) {
     const tag = c.passed ? "[PASS]" : "[FAIL]";

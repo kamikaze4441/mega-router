@@ -1363,7 +1363,7 @@ function formatTextReport(report, opts = {}) {
   const lines = [];
   lines.push("======================================================================");
   lines.push(
-    `megamind-model-router Opaque-Box E2E Suite${opts.tier ? ` (Tier ${opts.tier})` : ""}${opts.feature ? ` (Feature ${opts.feature})` : ""}`
+    `mega-router Opaque-Box E2E Suite${opts.tier ? ` (Tier ${opts.tier})` : ""}${opts.feature ? ` (Feature ${opts.feature})` : ""}`
   );
   lines.push("======================================================================");
 

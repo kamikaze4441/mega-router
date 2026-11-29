@@ -1,7 +1,7 @@
 # E2E Test Infrastructure (`TEST_INFRA.md`)
 
 ## 1. Environment & Runtime Dependencies
-- **Target Repository**: `/home/antigravity/kamikaze4441/megamind-model-router`
+- **Target Repository**: the repository root (`kamikaze4441/mega-router`)
 - **Runtime**: Node.js (native zero-dependency JavaScript, matching the repo's Node 18+ CLI scripts; no npm install required)
 - **System Utilities Used (Read-Only / Temp-Dir Only)**:
   - `node` for executing public CLI entrypoints (`tools/frontier.js`, `tools/build.js`, `tools/package-skill.js`, `plugins/model-router/scripts/router.js`) and running the E2E suite.

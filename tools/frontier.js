@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 "use strict";
-// megamind-model-router v1.1.0 — Evidence Validator & Deterministic Pareto Frontier Engine
+// mega-router v1.1.0 — Evidence Validator & Deterministic Pareto Frontier Engine
 // NEVER overwrites evidence/points.csv.
 // Reads and cross-validates:
 //   - evidence/sources.md          (3-partition citation ledger + Section 4 unscored ledger)

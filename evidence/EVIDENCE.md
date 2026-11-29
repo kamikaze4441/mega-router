@@ -1,4 +1,4 @@
-# `megamind-model-router` v1.0.0 — Master Evidence & Routing Architecture Synthesis
+# `mega-router` v1.0.0 — Master Evidence & Routing Architecture Synthesis
 
 *Verified as of `2026-11-28`. This document is the human-readable synthesis of [`evidence/points.csv`](./points.csv), [`evidence/sources.md`](./sources.md), [`evidence/community-synthesis.md`](./community-synthesis.md), [`evidence/routing-inputs.json`](./routing-inputs.json) (Schema v3), and the three deterministically generated Pareto frontiers ([`frontier.md`](./frontier.md), [`frontier-api.md`](./frontier-api.md), [`frontier-fable-weight-2.md`](./frontier-fable-weight-2.md)). Verified programmatically via `node tools/frontier.js --check`.*
 
