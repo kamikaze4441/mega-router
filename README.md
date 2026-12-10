@@ -1,6 +1,6 @@
 # mega-router
 
-A Claude Code plugin and claude.ai skill that puts each task on the right model, effort and subagent. Version 1.1.0.
+A Claude Code plugin and claude.ai skill that puts each task on the right model, effort and subagent. Version 1.2.0.
 
 Claude reads a routing card at the start of a session and places every task in one of 12 classes. Each class has a start model and effort, climb steps for when the first try fails, a delegate subagent and, for multi-phase work, a playbook. The hooks keep the routing honest: they track the session model, flag risky prompts, and check every subagent spawn against a table. The table comes from 1,361 graded benchmark rows in `evidence/`, not from launch charts.
 
@@ -24,11 +24,11 @@ Claude reads a routing card at the start of a session and places every task in o
 
 1. Run `/plugin marketplace add kamikaze4441/mega-router`.
 2. Run `/plugin install model-router@megamind-model-router` and choose **user** scope. The marketplace keeps its earlier name, so installs made before the repo was renamed keep updating.
-3. Start a new session. It should print `⚙ model-router 1.1.0 on (max plan)`, and `/model-router:route design a multi-tenant auth architecture` should show the `architecture` ladder with `model-router:architect` and `spec_then_build`.
+3. Start a new session. It should print `⚙ model-router 1.2.0 on (max plan)`, and `/model-router:route design a multi-tenant auth architecture` should show the `architecture` ladder with `model-router:architect` and `spec_then_build`.
 
 Settings:
 
-- `MODEL_ROUTER_PROFILE=max|api|pro|lean` picks the billing profile. `max` is the default; `api` prices cache reads at API rates; `pro` has no Fable; `lean` asks before using Fable.
+- `MODEL_ROUTER_PROFILE=max|api|pro|lean|ultra` picks the billing profile. `max` is the default; `api` prices cache reads at API rates; `pro` has no Fable; `lean` asks before using Fable; `ultra` routes exactly like `max` under its own name, because Anthropic's published Ultra limits give Fable the same 50% weekly share as Max (source and quotes: `anthropic-ultra-plan` in [`evidence/sources.md`](evidence/sources.md)).
 - `MODEL_ROUTER_GUARD=0` turns the spawn guard off.
 - Start a prompt with `solo` to skip routing for that prompt.
 
@@ -41,7 +41,7 @@ Settings:
 <!-- table:start -->
 ## The table
 
-Each class defines a **Start (Max)**, a **Checked Start** (when a fast deterministic test/check exists), an escalation **Climb**, and profile starts for **`api`** (direct API cache-read parity), **`pro`** (no Fable allowance), and **`lean`** (Fable conservation with confirmation).
+Each class defines a **Start (Max)**, a **Checked Start** (when a fast deterministic test/check exists), an escalation **Climb**, and profile starts for **`api`** (direct API cache-read parity), **`pro`** (no Fable allowance), and **`lean`** (Fable conservation with confirmation). `ultra` uses the `max` tables.
 
 | Class | Temperament | Start (Max) | Checked Start | Climb To (Max) | API / Pro / Lean Starts | Delegate / Playbook |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -70,14 +70,14 @@ Each class defines a **Start (Max)**, a **Checked Start** (when a fast determini
 
 **Subagents (`plugins/model-router/agents/`):** `architect` (Fable 5.2 · medium, read-only, autoCompactWindow: 300000, Pro -> Opus · high); `implementer` (Opus 5.5 · high, autoCompactWindow: 300000); `reviewer` (Opus 5.5 · high, read-only, autoCompactWindow: 300000); `digester` (Sonnet 5.5 · high, read-only, autoCompactWindow: 200000); `builder` (Sonnet 5.5 · high, autoCompactWindow: 300000); `locator` (Haiku 5.5 · medium, read-only, autoCompactWindow: 100000); `runner` (Haiku 5.5 · medium, read-only, autoCompactWindow: 100000).
 
-**Single-Source Build & Provenance:** Grounded in **1361** verified rows across **71** CSV sources / **93** registered sources (**82.6%** non-vendor; trust weights `independent: 1.00`, `empirical_study: 1.00`, `vendor: 0.85`, `community_repo: 0.55`, `community: 0.25`). Run `node tools/frontier.js --check`, `node tools/build.js --check`, and `node tools/package-skill.js --check` to verify zero drift across [`evidence/ladders.md`](evidence/ladders.md), [`evidence/EVIDENCE.md`](evidence/EVIDENCE.md), [`evidence/frontier.md`](evidence/frontier.md), and [`evidence/community-synthesis.md`](evidence/community-synthesis.md).
+**Single-Source Build & Provenance:** Grounded in **1361** verified rows across **71** CSV sources / **94** registered sources (**82.6%** non-vendor; trust weights `independent: 1.00`, `empirical_study: 1.00`, `vendor: 0.85`, `community_repo: 0.55`, `community: 0.25`). Run `node tools/frontier.js --check`, `node tools/build.js --check`, and `node tools/package-skill.js --check` to verify zero drift across [`evidence/ladders.md`](evidence/ladders.md), [`evidence/EVIDENCE.md`](evidence/EVIDENCE.md), [`evidence/frontier.md`](evidence/frontier.md), and [`evidence/community-synthesis.md`](evidence/community-synthesis.md).
 <!-- table:end -->
 
 ## Router CLI
 
 `plugins/model-router/scripts/router.js` is the whole runtime (about 38 KB, no dependencies).
 
-- `node plugins/model-router/scripts/router.js --card [--profile max|api|pro|lean]` prints the routing card.
+- `node plugins/model-router/scripts/router.js --card [--profile max|api|pro|lean|ultra]` prints the routing card.
 - `node plugins/model-router/scripts/router.js --risk "<prompt>"` prints the risk tripwire's verdict.
 - `node plugins/model-router/scripts/router.js --hook <Event>` runs one hook on stdin JSON, the way Claude Code calls it.
 

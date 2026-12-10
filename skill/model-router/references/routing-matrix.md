@@ -1,6 +1,6 @@
-# Routing Matrix, Model Specs & Provenance (v1.1.0)
+# Routing Matrix, Model Specs & Provenance (v1.2.0)
 
-Generated deterministically from `evidence/routing-inputs.json` (Schema v3) and `evidence/points.csv` (**1361** verified rows across **71** CSV sources / **93** registered sources, **82.6%** non-vendor).
+Generated deterministically from `evidence/routing-inputs.json` (Schema v3) and `evidence/points.csv` (**1361** verified rows across **71** CSV sources / **94** registered sources, **82.6%** non-vendor).
 
 ## 1. Provenance Trust-Weight Schedule
 
@@ -34,7 +34,7 @@ Generated deterministically from `evidence/routing-inputs.json` (Schema v3) and 
 
 Both Opus 5.5 and Fable 5.2 run cyber/bio/RSI classifiers on 1P surfaces (cyber -> Opus 4.8, bio/RSI -> Opus 5). Advise configuring `/config` to ask before silent fallback on untrusted security inputs.
 
-## 4. Four Billing / Subscription Profiles
+## 4. Billing / Subscription Profiles (5)
 
 | Profile | Models | `fable_weight` | Auto-Spawn Fable | Confirm Fable | Purpose |
 | --- | --- | ---: | --- | --- | --- |
@@ -42,8 +42,9 @@ Both Opus 5.5 and Fable 5.2 run cyber/bio/RSI classifiers on 1P surfaces (cyber 
 | `api` | haiku, sonnet, opus, fable | 1.0x | yes | no | Direct Anthropic API billing with true cache-read parity (Fable $0.20 == Opus $0.20, fable_weight=1.0). Fable 5.2 low/medium/high enter the Pareto frontier earlier for complex debugging, research, and hard coding. |
 | `pro` | haiku, sonnet, opus | 1.0x | no | no | Claude Pro ($20/mo) subscription with zero included Fable allowance (pay-as-you-go usage credits only). Caps all automated escalations cleanly at Opus 5.5 and favors Sonnet 5.5 high for scoped coding (~3% vs 15% 5h Pro burn in 1xef9sl). |
 | `lean` | haiku, sonnet, opus, fable | 6.0x | no | yes | Budget-conscious conservation profile (fable_weight=6.0; sensitivity reference in frontier-fable-weight-2.md at 2.0x lower bound). Disables automatic Fable spawning (asks/confirms before invoking Fable), starts architecture on Opus high, and starts unsure on Sonnet high. |
+| `ultra` | haiku, sonnet, opus, fable | 4.0x | yes | no | Claude Ultra ($200/mo, formerly Max 20x) subscription. This is max under its own name: same fable_weight=4.0, ladders and playbooks. Anthropic's pages, fetched 2026-12-09, give Ultra 10x Pro weekly usage and no five-hour limit for verified accounts, but the same Fable share as Max (up to 50% of the weekly limit) and no measurable basis for weighting Fable differently. |
 
-## 5. Complete 12-Class × 4-Profile Routing Ladders
+## 5. Complete 12-Class × 5-Profile Routing Ladders
 
 ### Profile: `max` (fable_weight=4.0x)
 
@@ -112,6 +113,10 @@ Both Opus 5.5 and Fable 5.2 run cyber/bio/RSI classifiers on 1P surfaces (cyber 
 | `risky` | provable | **Opus · high** | Opus · high | Opus · high → Opus · xhigh | `reviewer` |
 | `review` | provable | **Opus · high** | Opus · high | Opus · high → Opus · xhigh → Fable · medium | `reviewer` |
 | `unsure` | provable | **Sonnet · high** | Sonnet · high | Sonnet · high → Opus · medium → Opus · high | — |
+
+### Profile: `ultra` (fable_weight=4.0x)
+
+Same ladders as `max` above (`same_tables_as` in routing-inputs.json; the build checks that every start, checked start and ladder matches).
 
 ## 6. Deterministic Override Rules
 

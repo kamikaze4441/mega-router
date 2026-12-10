@@ -531,7 +531,7 @@ registerTest({
   id: "T1-F9-04",
   tier: 1,
   features: ["F9"],
-  title: "chat/instructions.txt & chat/claude-md.txt are synced to v1.1.0 and root README.md references chat/claude-md.txt",
+  title: "chat/instructions.txt & chat/claude-md.txt are synced to v1.2.0 and root README.md references chat/claude-md.txt",
   fn() {
     for (const rel of ["chat/instructions.txt", "chat/claude-md.txt"]) {
       const txt = readRepoText(rel);
@@ -560,9 +560,9 @@ registerTest({
     const policy = readRepoJson("plugins/model-router/scripts/policy.json");
 
     assertEqual(policy.schema_version, 3, "policy.schema_version");
-    assertEqual(policy.version, "1.1.0", "policy.version");
+    assertEqual(policy.version, "1.2.0", "policy.version");
     assertDeepEqual(Object.keys(policy.models || {}).sort(), ["fable", "haiku", "opus", "sonnet"], "policy.models keys");
-    assertDeepEqual(Object.keys(policy.profiles || {}).sort(), ["api", "lean", "max", "pro"], "policy.profiles keys");
+    assertDeepEqual(Object.keys(policy.profiles || {}).sort(), ["api", "lean", "max", "pro", "ultra"], "policy.profiles keys");
 
     for (const cls of Object.keys(inputs.classes || {})) {
       assert(policy.classes && policy.classes[cls], `policy.classes missing class "${cls}" from routing-inputs.json`);
@@ -788,11 +788,11 @@ registerTest({
   id: "T1-F11-02",
   tier: 1,
   features: ["F11", "F2"],
-  title: "The architecture row honors --profile across max, api, pro, and lean (pro strictly caps at Opus)",
+  title: "The architecture row honors --profile across max, api, pro, lean and ultra (pro strictly caps at Opus)",
   fn() {
     const policy = readRepoJson("plugins/model-router/scripts/policy.json");
     const results = {};
-    for (const p of ["max", "api", "pro", "lean"]) {
+    for (const p of ["max", "api", "pro", "lean", "ultra"]) {
       const out = routeClass("architecture", { profile: p, policy });
       results[p] = normalizeClassification(out, policy);
     }
@@ -802,7 +802,7 @@ registerTest({
       assertNotEqual(pair[0], "fable", "--profile pro escalation must never include fable");
     }
 
-    for (const p of ["max", "api"]) {
+    for (const p of ["max", "api", "ultra"]) {
       const r = results[p].raw;
       assert(
         r.model === "fable" || r.delegate === "architect" || r.pipeline === "spec_then_build",
@@ -816,10 +816,10 @@ registerTest({
   id: "T1-F11-03",
   tier: 1,
   features: ["F11", "F9"],
-  title: "router.js --card produces compact (<5000 tok) drift-free routing cards across all 4 profiles",
+  title: "router.js --card produces compact (<5000 tok) drift-free routing cards across all 5 profiles",
   fn() {
     const cards = {};
-    for (const p of ["max", "api", "pro", "lean"]) {
+    for (const p of ["max", "api", "pro", "lean", "ultra"]) {
       const card = getRoutingCard({ profile: p });
       cards[p] = card;
       assertGt(card.trim().length, 100, `--card --profile ${p} returned empty/tiny output`);
@@ -851,7 +851,7 @@ registerTest({
       assert(startRes.json && startRes.json.hookSpecificOutput, "SessionStart missing hookSpecificOutput");
       assertEqual(startRes.json.hookSpecificOutput.hookEventName, "SessionStart", "SessionStart hookEventName");
       assertGt((startRes.json.hookSpecificOutput.additionalContext || "").length, 50, "SessionStart card empty");
-      assertMatch(startRes.json.systemMessage || "", /1\.1\.0/, "SessionStart systemMessage must reference 1.1.0");
+      assertMatch(startRes.json.systemMessage || "", /1\.2\.0/, "SessionStart systemMessage must reference 1.2.0");
 
       const promptRes = sess.prompt("Implement unit tests for the JWT parser", {}, { CLAUDE_EFFORT: "high" });
       assertExitZero(promptRes, "UserPromptSubmit failed");
@@ -916,8 +916,8 @@ registerTest({
       );
       assertMatch(
         cliStartRes.json.systemMessage || "",
-        /1\.1\.0/,
-        "--hook SessionStart CLI dispatch banner must reference 1.1.0"
+        /1\.2\.0/,
+        "--hook SessionStart CLI dispatch banner must reference 1.2.0"
       );
 
       // Test BOTH DENY and ALLOW via --hook PreToolUse omitting hook_event_name
@@ -983,8 +983,8 @@ registerTest({
       );
       assertMatch(
         startRes.json.systemMessage || "",
-        /1\.1\.0/,
-        "SessionStart banner must reference 1.1.0"
+        /1\.2\.0/,
+        "SessionStart banner must reference 1.2.0"
       );
 
       // 3 warmups
@@ -1292,18 +1292,18 @@ registerTest({
 });
 
 // ===========================================================================
-// Feature F13 — v1.1.0 Manifests, Hook Unit Suite & Routing Suite (6 tests)
+// Feature F13 — v1.2.0 Manifests, Hook Unit Suite & Routing Suite (6 tests)
 // ===========================================================================
 
 registerTest({
   id: "T1-F13-01",
   tier: 1,
   features: ["F13"],
-  title: "plugins/model-router/.claude-plugin/plugin.json is bumped to 1.1.0 with valid metadata",
+  title: "plugins/model-router/.claude-plugin/plugin.json is bumped to 1.2.0 with valid metadata",
   fn() {
     const pj = readRepoJson("plugins/model-router/.claude-plugin/plugin.json");
     assertEqual(pj.name, "model-router", "plugin.json name");
-    assertEqual(pj.version, "1.1.0", "plugin.json version");
+    assertEqual(pj.version, "1.2.0", "plugin.json version");
     assert(typeof pj.description === "string" && pj.description.trim().length > 0, "plugin.json description");
     assert(typeof pj.license === "string" && pj.license.trim().length > 0, "plugin.json license");
     assert(pj.author && typeof pj.author.name === "string" && pj.author.name.trim().length > 0, "plugin.json author.name");
@@ -1314,7 +1314,7 @@ registerTest({
   id: "T1-F13-02",
   tier: 1,
   features: ["F13"],
-  title: ".claude-plugin/marketplace.json registers model-router plugin and locks version to 1.1.0",
+  title: ".claude-plugin/marketplace.json registers model-router plugin and locks version to 1.2.0",
   fn() {
     const mkt = readRepoJson(".claude-plugin/marketplace.json");
     assert(Array.isArray(mkt.plugins) && mkt.plugins.length > 0, "marketplace.json missing plugins array");
@@ -1325,7 +1325,7 @@ registerTest({
     const versions = getMarketplaceVersions(mkt);
     assertGte(versions.length, 1, "marketplace.json must declare a version field");
     for (const v of versions) {
-      assertEqual(v.value, "1.1.0", `marketplace.json ${v.path} must equal 1.1.0`);
+      assertEqual(v.value, "1.2.0", `marketplace.json ${v.path} must equal 1.2.0`);
     }
   },
 });
@@ -1421,8 +1421,8 @@ registerTest({
               );
               assertMatch(
                 parsed.systemMessage || "",
-                /1\.1\.0/,
-                "hooks.json SessionStart command banner must reference 1.1.0"
+                /1\.2\.0/,
+                "hooks.json SessionStart command banner must reference 1.2.0"
               );
             } else if (ev === "PreToolUse") {
               assertHookAllowed(

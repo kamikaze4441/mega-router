@@ -1,13 +1,13 @@
 ---
 name: route
-description: "Show v1.1.0 model-router ladders, 5 playbooks, and 7 subagents for a task. Type /model-router:route followed by the task."
+description: "Show v1.2.0 model-router ladders, 5 playbooks, and 7 subagents for a task. Type /model-router:route followed by the task."
 argument-hint: "[task]"
 disable-model-invocation: true
 ---
 
-Answer concisely (at most 12 lines) for `"$ARGUMENTS"` using the v1.1.0 routing table below.
+Answer concisely (at most 12 lines) for `"$ARGUMENTS"` using the v1.2.0 routing table below.
 
-1. **Classify the task:** Name its class (1 of 12), temperament (`mechanical` | `provable` | `judgment`), start `(model, effort)` + checked start for the active profile (`max` default, or `api`/`pro`/`lean`), matching playbook (`spec_then_build`, `unblock_loop`, `multi_window_digest`, `scoped_build`, `checkable_escalation`, or solo), and subagent role (from the 7 `model-router:*` agents).
+1. **Classify the task:** Name its class (1 of 12), temperament (`mechanical` | `provable` | `judgment`), start `(model, effort)` + checked start for the active profile (`max` default, `ultra` same as `max`, or `api`/`pro`/`lean`), matching playbook (`spec_then_build`, `unblock_loop`, `multi_window_digest`, `scoped_build`, `checkable_escalation`, or solo), and subagent role (from the 7 `model-router:*` agents).
 2. **Apply override rules:** `small_bug` (`<40 LOC` with code in prompt + clear check -> `edit`, `Sonnet 5.5 · high`); `named_effort` wins except `risky` floor (`Opus 5.5 · high`) and `max` excluded from coding ladders; `unblock_escalation` after 2 failed Opus attempts. For `risky` work on Haiku or Sonnet, **ask before acting** and plan first.
 
 ## 12 Classes & 4-Profile Ladders

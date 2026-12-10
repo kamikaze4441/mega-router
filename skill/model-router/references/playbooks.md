@@ -1,4 +1,4 @@
-# Multi-Phase Playbooks & 7-Subagent Specifications (v1.1.0)
+# Multi-Phase Playbooks & 7-Subagent Specifications (v1.2.0)
 
 ## 1. Single-Loop-First Principle & Solo Boundary
 

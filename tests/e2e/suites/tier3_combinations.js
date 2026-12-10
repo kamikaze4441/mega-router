@@ -146,7 +146,7 @@ registerTest({
     }
 
     const laddersMd = readRepoText("evidence/ladders.md");
-    for (const p of ["max", "api", "pro", "lean"]) {
+    for (const p of ["max", "api", "pro", "lean", "ultra"]) {
       assertMatch(laddersMd, new RegExp(`\\b${p}\\b`, "i"), `evidence/ladders.md missing profile "${p}"`);
     }
   },
@@ -156,14 +156,14 @@ registerTest({
   id: "T3-F1F7-02",
   tier: 3,
   features: ["F2", "F4"],
-  title: "4 Profiles x Provability Matrix (max/api/pro/lean x implement row vs architecture row)",
+  title: "5 Profiles x Provability Matrix (max/api/pro/lean/ultra x implement row vs architecture row)",
   fn() {
     const promptProvable =
       "Implement a B-tree index in Rust with full property-based test suite verifying invariants";
     const promptJudgment =
       "Design the foundational distributed architecture for a multi-region collaborative platform";
 
-    for (const prof of ["max", "api", "pro", "lean"]) {
+    for (const prof of ["max", "api", "pro", "lean", "ultra"]) {
       const a = routeClass("implement", { profile: prof });
       assertEqual(a.temperament, "provable", `Provable prompt temperament on ${prof}`);
       if (prof !== "api") {
@@ -172,7 +172,7 @@ registerTest({
 
       const b = routeClass("architecture", { profile: prof });
       assertEqual(b.temperament, "judgment", `Judgment prompt temperament on ${prof}`);
-      if (prof === "max" || prof === "api") {
+      if (prof === "max" || prof === "ultra" || prof === "api") {
         assertEqual(b.model, "fable", `Judgment prompt must route to fable on ${prof}`);
       } else if (prof === "pro") {
         assertEqual(b.model, "opus", "Judgment prompt must cap at opus on pro (never fable)");
@@ -196,7 +196,7 @@ registerTest({
     const policy = readRepoJson("plugins/model-router/scripts/policy.json");
     const complex = ["debug", "research", "implement", "architecture"];
 
-    for (const prof of ["api", "max", "pro", "lean"]) {
+    for (const prof of ["api", "max", "pro", "lean", "ultra"]) {
       for (const cls of complex) {
         const pairs = getAllClassPairs(policy, cls, prof, { includeChecked: false });
         assertGte(pairs.length, 1, `Missing ladder/start for ${cls}/${prof}`);
@@ -449,7 +449,7 @@ registerTest({
   id: "T3-F1F7-09",
   tier: 3,
   features: ["F4", "F6", "F11"],
-  title: "Stateful Fable -> Opus spec-to-build handoff lifecycle: F4/F6 step-down hygiene, 1.1.0 SessionStart, PreToolUse handoff, PreModelSwitch & PostModelSwitch delegation continuity",
+  title: "Stateful Fable -> Opus spec-to-build handoff lifecycle: F4/F6 step-down hygiene, 1.2.0 SessionStart, PreToolUse handoff, PreModelSwitch & PostModelSwitch delegation continuity",
   fn() {
     // 1. Verify F4 temperament + F6 written-spec step-down hygiene in policy.json & skill docs
     const policy = readRepoJson("plugins/model-router/scripts/policy.json");
@@ -468,12 +468,12 @@ registerTest({
 
     const sess = createHookSession({ profile: "max", useHookFlag: true });
     try {
-      // 2. SessionStart on Fable must emit v1.1.0 banner and non-empty routing card
+      // 2. SessionStart on Fable must emit v1.2.0 banner and non-empty routing card
       const s0 = sess.start({ source: "startup", model: "claude-fable-5-2" });
       assertExitZero(s0, "SessionStart on Fable failed");
       assert(s0.json && s0.json.hookSpecificOutput, "SessionStart missing hookSpecificOutput");
       assertEqual(s0.json.hookSpecificOutput.hookEventName, "SessionStart", "SessionStart hookEventName");
-      assertMatch(s0.json.systemMessage || "", /1\.1\.0/, "SessionStart banner must reference v1.1.0");
+      assertMatch(s0.json.systemMessage || "", /1\.2\.0/, "SessionStart banner must reference v1.2.0");
       const s0Ctx = s0.json.hookSpecificOutput.additionalContext || "";
       assertGt(s0Ctx.length, 50, "SessionStart must inject non-empty routing card");
       assertMatch(s0Ctx, /Fable\s*5\.2/i, "SessionStart card on Fable must reflect Fable 5.2");
@@ -664,7 +664,7 @@ registerTest({
       // 1. SessionStart
       const s1 = sess.start({ source: "startup", model: "claude-opus-5-5" });
       assertExitZero(s1, "Step 1 SessionStart failed");
-      assertMatch((s1.json && s1.json.systemMessage) || "", /1\.1\.0/, "Step 1 banner must mention 1.1.0");
+      assertMatch((s1.json && s1.json.systemMessage) || "", /1\.2\.0/, "Step 1 banner must mention 1.2.0");
       assert(
         s1.json && s1.json.hookSpecificOutput && (s1.json.hookSpecificOutput.additionalContext || "").length > 50,
         "Step 1 must inject routing card"
@@ -855,18 +855,18 @@ registerTest({
   id: "T3-F9F13-06",
   tier: 3,
   features: ["F9", "F13"],
-  title: "Build pipeline, v1.1.0 release manifests, 6-hook wiring, and unit hook suite stay mutually consistent",
+  title: "Build pipeline, v1.2.0 release manifests, 6-hook wiring, and unit hook suite stay mutually consistent",
   fn() {
     assertExitZero(runCli(BUILD_SCRIPT, ["--check"]), "tools/build.js --check failed");
 
     const pj = readRepoJson("plugins/model-router/.claude-plugin/plugin.json");
     const mkt = readRepoJson(".claude-plugin/marketplace.json");
     const policy = readRepoJson("plugins/model-router/scripts/policy.json");
-    assertEqual(pj.version, "1.1.0", "plugin.json version");
-    assertEqual(policy.version, "1.1.0", "policy.json version");
+    assertEqual(pj.version, "1.2.0", "plugin.json version");
+    assertEqual(policy.version, "1.2.0", "policy.json version");
     const mktVers = getMarketplaceVersions(mkt);
     assertGte(mktVers.length, 1, "marketplace.json missing version");
-    for (const v of mktVers) assertEqual(v.value, "1.1.0", `marketplace.json ${v.path}`);
+    for (const v of mktVers) assertEqual(v.value, "1.2.0", `marketplace.json ${v.path}`);
 
     const hj = readRepoJson("plugins/model-router/hooks/hooks.json");
     assertEqual(Object.keys(hj.hooks || {}).length, 6, "hooks.json must register 6 hooks");

@@ -610,11 +610,11 @@ registerTest({
   id: "T2-F3-01",
   tier: 2,
   features: ["F3"],
-  title: "Fable·max and Sonnet·max never appear in any coding/engineering start or ladder across all 4 profiles",
+  title: "Fable·max and Sonnet·max never appear in any coding/engineering start or ladder across all 5 profiles",
   fn() {
     const policy = readRepoJson("plugins/model-router/scripts/policy.json");
     const codingClasses = ["edit", "implement", "debug", "digest", "review", "risky", "architecture", "write"];
-    for (const prof of ["max", "api", "pro", "lean"]) {
+    for (const prof of ["max", "api", "pro", "lean", "ultra"]) {
       for (const cls of codingClasses) {
         const pairs = getAllClassPairs(policy, cls, prof, { includeChecked: true });
         assertGte(pairs.length, 1, `policy.json missing pairs for ${cls}/${prof}`);
@@ -641,7 +641,7 @@ registerTest({
   fn() {
     const policy = readRepoJson("plugins/model-router/scripts/policy.json");
     const classes = ["debug", "research", "digest", "review", "risky", "architecture", "implement"];
-    for (const prof of ["max", "api", "pro", "lean"]) {
+    for (const prof of ["max", "api", "pro", "lean", "ultra"]) {
       for (const cls of classes) {
         const pairs = getAllClassPairs(policy, cls, prof, { includeChecked: false });
         assertGte(pairs.length, 1, `policy.json missing start/ladder for ${cls}/${prof}`);
@@ -864,12 +864,12 @@ registerTest({
   id: "T2-F5-01",
   tier: 2,
   features: ["F5", "F11"],
-  title: "Codebase digestion (digest row) never starts on Haiku or scout across all 4 profiles",
+  title: "Codebase digestion (digest row) never starts on Haiku or scout across all 5 profiles",
   fn() {
     const policy = readRepoJson("plugins/model-router/scripts/policy.json");
     const agentsMap = getAgentsMap(policy);
     const prompt = "read through the entire auth and billing codebase and find all edge cases we are missing";
-    for (const prof of ["max", "api", "pro", "lean"]) {
+    for (const prof of ["max", "api", "pro", "lean", "ultra"]) {
       const out = routeClass("digest", { profile: prof });
       assertNotEqual(out.model, "haiku", `Profile "${prof}": auth/billing digestion must NEVER route to haiku`);
       assert(!["search", "lookup", "quick"].includes(out.class), `Profile "${prof}": invalid class "${out.class}" for digestion`);
@@ -923,12 +923,12 @@ registerTest({
   id: "T2-F5-03",
   tier: 2,
   features: ["F5"],
-  title: "Zero semantic classes start on Haiku or delegate to a Haiku agent under any of the 4 profiles",
+  title: "Zero semantic classes start on Haiku or delegate to a Haiku agent under any of the 5 profiles",
   fn() {
     const policy = readRepoJson("plugins/model-router/scripts/policy.json");
     const agentsMap = getAgentsMap(policy);
     const semanticClasses = ["digest", "research", "implement", "edit", "review", "risky", "architecture"];
-    for (const prof of ["max", "api", "pro", "lean"]) {
+    for (const prof of ["max", "api", "pro", "lean", "ultra"]) {
       for (const cls of semanticClasses) {
         const start = getStart(policy, cls, prof);
         assert(start, `policy.json missing start for ${cls}/${prof}`);
