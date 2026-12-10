@@ -1,4 +1,4 @@
-# Effort Scaling Laws, Anti-Patterns & Economics (v1.1.0)
+# Effort Scaling Laws, Anti-Patterns & Economics (v1.2.0)
 
 ## 1. Effort Scaling Laws
 

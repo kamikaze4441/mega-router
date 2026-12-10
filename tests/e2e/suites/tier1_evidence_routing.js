@@ -349,11 +349,11 @@ registerTest({
   id: "T1-F2-01",
   tier: 1,
   features: ["F2"],
-  title: "evidence/routing-inputs.json conforms to schema_version 3 and version 1.1.0 with all containers",
+  title: "evidence/routing-inputs.json conforms to schema_version 3 and version 1.2.0 with all containers",
   fn() {
     const inputs = readRepoJson("evidence/routing-inputs.json");
     assertEqual(inputs.schema_version, 3, "routing-inputs.json schema_version");
-    assertEqual(inputs.version, "1.1.0", "routing-inputs.json version");
+    assertEqual(inputs.version, "1.2.0", "routing-inputs.json version");
     assert(inputs.models && typeof inputs.models === "object" && !Array.isArray(inputs.models), "models object required");
     assert(Array.isArray(inputs.efforts), "efforts array required");
     assert(Array.isArray(inputs.excluded_coding_efforts), "excluded_coding_efforts array required");
@@ -490,12 +490,12 @@ registerTest({
   id: "T1-F2-05",
   tier: 1,
   features: ["F2"],
-  title: "All 4 profiles (max, api, pro, lean) defined in routing-inputs.json and policy.json with pro excluding Fable",
+  title: "All 5 profiles (max, api, pro, lean, ultra) defined in routing-inputs.json and policy.json with pro excluding Fable",
   fn() {
     for (const rel of ["evidence/routing-inputs.json", "plugins/model-router/scripts/policy.json"]) {
       const doc = readRepoJson(rel);
       assert(doc.profiles && typeof doc.profiles === "object", `${rel} missing profiles`);
-      for (const p of ["max", "api", "pro", "lean"]) {
+      for (const p of ["max", "api", "pro", "lean", "ultra"]) {
         assert(doc.profiles[p] && typeof doc.profiles[p] === "object", `${rel} missing profile "${p}"`);
       }
       if (doc.default_profile !== undefined) {
@@ -504,7 +504,7 @@ registerTest({
       if (doc.profile !== undefined) {
         assertEqual(doc.profile, "max", `${rel} default profile must be "max"`);
       }
-      for (const p of ["max", "api", "lean"]) {
+      for (const p of ["max", "api", "lean", "ultra"]) {
         for (const m of ["haiku", "sonnet", "opus", "fable"]) {
           assert(profileAllowsModel(doc, p, m), `${rel} profile "${p}" should allow model "${m}"`);
         }
@@ -1062,7 +1062,7 @@ registerTest({
           assert(ag, `${rel} class "${cls}" references unknown delegate "${spec.delegate}"`);
           assertNotEqual(ag.model, "haiku", `${rel} class "${cls}" delegate "${spec.delegate}" must not use haiku`);
         }
-        for (const prof of ["max", "api", "pro", "lean"]) {
+        for (const prof of ["max", "api", "pro", "lean", "ultra"]) {
           const start = getStart(doc, cls, prof);
           assert(start, `${rel} missing start for ${cls}/${prof}`);
           assertNotEqual(start[0], "haiku", `${rel} ${cls}/${prof} must never start on haiku`);

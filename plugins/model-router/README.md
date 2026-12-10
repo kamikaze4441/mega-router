@@ -1,6 +1,6 @@
-# model-router (Claude Code plugin v1.1.0)
+# model-router (Claude Code plugin v1.2.0)
 
-Evidence-driven, phase-aware model, effort, and subagent router for Claude Code grounded in 1361 verified multi-source benchmark rows (71 CSV / 93 registered sources, 82.6% non-vendor). Embeds the Opus-vs-Fable provability axis, single-loop-first selective orchestration, 12 task classes, 5 multi-phase playbooks, and 4 billing profiles (`max`, `api`, `pro`, `lean`).
+Evidence-driven, phase-aware model, effort, and subagent router for Claude Code grounded in 1361 verified multi-source benchmark rows (71 CSV / 94 registered sources, 82.6% non-vendor). Embeds the Opus-vs-Fable provability axis, single-loop-first selective orchestration, 12 task classes, 5 multi-phase playbooks, and 5 billing profiles (`max`, `api`, `pro`, `lean`, `ultra`; `ultra` uses the `max` tables).
 
 ## 7 Specialized CamelCase Subagents (`agents/`)
 
@@ -32,5 +32,5 @@ Evidence-driven, phase-aware model, effort, and subagent router for Claude Code 
 ## Requirements & Environment Variables
 
 - **Requirements:** Claude Code **2.1.321+** recommended (for Fable 5.2, `Agent.effort`, and `autoCompactWindow`; **2.1.293+** minimum on Pro without Fable) and **Node 18+** as `node`.
-- **Env vars:** `MODEL_ROUTER_PROFILE=max|api|pro|lean` (default `max`), `MODEL_ROUTER_GUARD=0` (disables `PreToolUse` spawn guard), `MODEL_ROUTER_KEYWORD_HINTS=1|0` (toggles visible upward keyword hints).
+- **Env vars:** `MODEL_ROUTER_PROFILE=max|api|pro|lean|ultra` (default `max`), `MODEL_ROUTER_GUARD=0` (disables `PreToolUse` spawn guard), `MODEL_ROUTER_KEYWORD_HINTS=1|0` (toggles visible upward keyword hints).
 - Full documentation, standalone `claude.ai` ZIP packager (`tools/package-skill.js`), and evidence ledger live in the [repository README](../../README.md).

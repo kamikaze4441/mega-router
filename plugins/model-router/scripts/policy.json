@@ -1,6 +1,6 @@
 {
   "schema_version": 3,
-  "version": "1.1.0",
+  "version": "1.2.0",
   "default_profile": "max",
   "note": "Generated deterministically by tools/build.js from evidence/routing-inputs.json (Schema v3) and evidence/points.csv. Do not edit manually; run `node tools/build.js`.",
   "trust_weights": {
@@ -15,7 +15,7 @@
     "points_csv_sha256": "8dfca7cbf3dec1568c721b1a584ab89af5f3fbd51044a06f0ee1779209ceaad9",
     "total_rows": 1361,
     "sources_in_csv": 71,
-    "sources_registered": 93,
+    "sources_registered": 94,
     "benchmarks_in_csv": 230,
     "by_grade": {
       "independent": 953,
@@ -859,6 +859,24 @@
       "fable_confirm_required": true,
       "frontier_file": "evidence/frontier-fable-weight-2.md",
       "about": "Budget-conscious conservation profile (fable_weight=6.0; sensitivity reference in frontier-fable-weight-2.md at 2.0x lower bound). Disables automatic Fable spawning (asks/confirms before invoking Fable), starts architecture on Opus high, and starts unsure on Sonnet high."
+    },
+    "ultra": {
+      "models": [
+        "haiku",
+        "sonnet",
+        "opus",
+        "fable"
+      ],
+      "fable_weight": 4,
+      "auto_spawn_fable": true,
+      "fable_confirm_required": false,
+      "frontier_file": "evidence/frontier.md",
+      "same_tables_as": "max",
+      "evidence": [
+        "anthropic-ultra-plan: The Max 20x plan is now called the Ultra plan; 10 times the Pro plan's usage every week; no five-hour limit for verified accounts; a separate weekly limit for Fable",
+        "anthropic-pricing-plans: Max and Ultra both allow up to 50% of the weekly usage limit on Fable models"
+      ],
+      "about": "Claude Ultra ($200/mo, formerly Max 20x) subscription. This is max under its own name: same fable_weight=4.0, ladders and playbooks. Anthropic's pages, fetched 2026-12-09, give Ultra 10x Pro weekly usage and no five-hour limit for verified accounts, but the same Fable share as Max (up to 50% of the weekly limit) and no measurable basis for weighting Fable differently."
     }
   },
   "class_order": [
@@ -889,13 +907,15 @@
         "max": ["haiku", "medium"],
         "api": ["haiku", "medium"],
         "pro": ["haiku", "medium"],
-        "lean": ["haiku", "medium"]
+        "lean": ["haiku", "medium"],
+        "ultra": ["haiku", "medium"]
       },
       "checked_start": {
         "max": ["haiku", "low"],
         "api": ["haiku", "low"],
         "pro": ["haiku", "low"],
-        "lean": ["haiku", "low"]
+        "lean": ["haiku", "low"],
+        "ultra": ["haiku", "low"]
       },
       "ladder": {
         "max": [
@@ -914,6 +934,11 @@
           ["sonnet", "medium"]
         ],
         "lean": [
+          ["haiku", "medium"],
+          ["haiku", "high"],
+          ["sonnet", "medium"]
+        ],
+        "ultra": [
           ["haiku", "medium"],
           ["haiku", "high"],
           ["sonnet", "medium"]
@@ -946,13 +971,15 @@
         "max": ["haiku", "medium"],
         "api": ["haiku", "medium"],
         "pro": ["haiku", "medium"],
-        "lean": ["haiku", "medium"]
+        "lean": ["haiku", "medium"],
+        "ultra": ["haiku", "medium"]
       },
       "checked_start": {
         "max": ["haiku", "medium"],
         "api": ["haiku", "medium"],
         "pro": ["haiku", "medium"],
-        "lean": ["haiku", "medium"]
+        "lean": ["haiku", "medium"],
+        "ultra": ["haiku", "medium"]
       },
       "ladder": {
         "max": [
@@ -971,6 +998,11 @@
           ["sonnet", "high"]
         ],
         "lean": [
+          ["haiku", "medium"],
+          ["haiku", "high"],
+          ["sonnet", "high"]
+        ],
+        "ultra": [
           ["haiku", "medium"],
           ["haiku", "high"],
           ["sonnet", "high"]
@@ -1005,13 +1037,15 @@
         "max": ["sonnet", "medium"],
         "api": ["sonnet", "medium"],
         "pro": ["sonnet", "medium"],
-        "lean": ["sonnet", "medium"]
+        "lean": ["sonnet", "medium"],
+        "ultra": ["sonnet", "medium"]
       },
       "checked_start": {
         "max": ["sonnet", "medium"],
         "api": ["sonnet", "medium"],
         "pro": ["sonnet", "medium"],
-        "lean": ["sonnet", "medium"]
+        "lean": ["sonnet", "medium"],
+        "ultra": ["sonnet", "medium"]
       },
       "ladder": {
         "max": [
@@ -1035,6 +1069,12 @@
           ["sonnet", "medium"],
           ["opus", "medium"],
           ["opus", "high"]
+        ],
+        "ultra": [
+          ["sonnet", "medium"],
+          ["opus", "medium"],
+          ["opus", "high"],
+          ["fable", "medium"]
         ]
       },
       "delegate": null,
@@ -1066,13 +1106,15 @@
         "max": ["sonnet", "high"],
         "api": ["sonnet", "high"],
         "pro": ["sonnet", "high"],
-        "lean": ["sonnet", "high"]
+        "lean": ["sonnet", "high"],
+        "ultra": ["sonnet", "high"]
       },
       "checked_start": {
         "max": ["sonnet", "medium"],
         "api": ["sonnet", "medium"],
         "pro": ["sonnet", "medium"],
-        "lean": ["sonnet", "medium"]
+        "lean": ["sonnet", "medium"],
+        "ultra": ["sonnet", "medium"]
       },
       "ladder": {
         "max": [
@@ -1091,6 +1133,11 @@
           ["opus", "high"]
         ],
         "lean": [
+          ["sonnet", "high"],
+          ["opus", "medium"],
+          ["opus", "high"]
+        ],
+        "ultra": [
           ["sonnet", "high"],
           ["opus", "medium"],
           ["opus", "high"]
@@ -1127,13 +1174,15 @@
         "max": ["opus", "high"],
         "api": ["opus", "medium"],
         "pro": ["opus", "high"],
-        "lean": ["opus", "medium"]
+        "lean": ["opus", "medium"],
+        "ultra": ["opus", "high"]
       },
       "checked_start": {
         "max": ["opus", "medium"],
         "api": ["opus", "medium"],
         "pro": ["opus", "medium"],
-        "lean": ["opus", "medium"]
+        "lean": ["opus", "medium"],
+        "ultra": ["opus", "medium"]
       },
       "ladder": {
         "max": [
@@ -1153,6 +1202,11 @@
         ],
         "lean": [
           ["opus", "medium"],
+          ["opus", "high"],
+          ["opus", "xhigh"],
+          ["fable", "high"]
+        ],
+        "ultra": [
           ["opus", "high"],
           ["opus", "xhigh"],
           ["fable", "high"]
@@ -1190,13 +1244,15 @@
         "max": ["opus", "high"],
         "api": ["opus", "medium"],
         "pro": ["opus", "high"],
-        "lean": ["opus", "medium"]
+        "lean": ["opus", "medium"],
+        "ultra": ["opus", "high"]
       },
       "checked_start": {
         "max": ["opus", "medium"],
         "api": ["opus", "medium"],
         "pro": ["opus", "medium"],
-        "lean": ["opus", "medium"]
+        "lean": ["opus", "medium"],
+        "ultra": ["opus", "medium"]
       },
       "ladder": {
         "max": [
@@ -1218,6 +1274,11 @@
           ["opus", "medium"],
           ["opus", "high"],
           ["opus", "xhigh"]
+        ],
+        "ultra": [
+          ["opus", "high"],
+          ["opus", "xhigh"],
+          ["fable", "high"]
         ]
       },
       "delegate": "digester",
@@ -1249,13 +1310,15 @@
         "max": ["opus", "high"],
         "api": ["fable", "low"],
         "pro": ["opus", "high"],
-        "lean": ["opus", "high"]
+        "lean": ["opus", "high"],
+        "ultra": ["opus", "high"]
       },
       "checked_start": {
         "max": ["opus", "medium"],
         "api": ["opus", "medium"],
         "pro": ["opus", "medium"],
-        "lean": ["opus", "medium"]
+        "lean": ["opus", "medium"],
+        "ultra": ["opus", "medium"]
       },
       "ladder": {
         "max": [
@@ -1278,6 +1341,12 @@
           ["opus", "high"],
           ["opus", "xhigh"],
           ["fable", "high"]
+        ],
+        "ultra": [
+          ["opus", "high"],
+          ["opus", "xhigh"],
+          ["fable", "high"],
+          ["fable", "xhigh"]
         ]
       },
       "delegate": null,
@@ -1311,13 +1380,15 @@
         "max": ["opus", "high"],
         "api": ["fable", "low"],
         "pro": ["opus", "high"],
-        "lean": ["opus", "high"]
+        "lean": ["opus", "high"],
+        "ultra": ["opus", "high"]
       },
       "checked_start": {
         "max": ["opus", "medium"],
         "api": ["opus", "medium"],
         "pro": ["opus", "medium"],
-        "lean": ["opus", "medium"]
+        "lean": ["opus", "medium"],
+        "ultra": ["opus", "medium"]
       },
       "ladder": {
         "max": [
@@ -1341,6 +1412,12 @@
           ["opus", "xhigh"],
           ["fable", "medium"],
           ["fable", "high"]
+        ],
+        "ultra": [
+          ["opus", "high"],
+          ["fable", "medium"],
+          ["fable", "high"],
+          ["fable", "xhigh"]
         ]
       },
       "delegate": null,
@@ -1375,13 +1452,15 @@
         "max": ["fable", "medium"],
         "api": ["fable", "medium"],
         "pro": ["opus", "high"],
-        "lean": ["opus", "high"]
+        "lean": ["opus", "high"],
+        "ultra": ["fable", "medium"]
       },
       "checked_start": {
         "max": ["fable", "medium"],
         "api": ["fable", "medium"],
         "pro": ["opus", "high"],
-        "lean": ["opus", "high"]
+        "lean": ["opus", "high"],
+        "ultra": ["fable", "medium"]
       },
       "ladder": {
         "max": [
@@ -1402,6 +1481,11 @@
           ["opus", "high"],
           ["fable", "medium"],
           ["fable", "high"]
+        ],
+        "ultra": [
+          ["fable", "medium"],
+          ["fable", "high"],
+          ["fable", "xhigh"]
         ]
       },
       "delegate": "architect",
@@ -1439,13 +1523,15 @@
         "max": ["opus", "high"],
         "api": ["opus", "high"],
         "pro": ["opus", "high"],
-        "lean": ["opus", "high"]
+        "lean": ["opus", "high"],
+        "ultra": ["opus", "high"]
       },
       "checked_start": {
         "max": ["opus", "high"],
         "api": ["opus", "high"],
         "pro": ["opus", "high"],
-        "lean": ["opus", "high"]
+        "lean": ["opus", "high"],
+        "ultra": ["opus", "high"]
       },
       "ladder": {
         "max": [
@@ -1461,6 +1547,10 @@
           ["opus", "xhigh"]
         ],
         "lean": [
+          ["opus", "high"],
+          ["opus", "xhigh"]
+        ],
+        "ultra": [
           ["opus", "high"],
           ["opus", "xhigh"]
         ]
@@ -1493,13 +1583,15 @@
         "max": ["opus", "high"],
         "api": ["opus", "high"],
         "pro": ["opus", "high"],
-        "lean": ["opus", "high"]
+        "lean": ["opus", "high"],
+        "ultra": ["opus", "high"]
       },
       "checked_start": {
         "max": ["opus", "high"],
         "api": ["opus", "high"],
         "pro": ["opus", "high"],
-        "lean": ["opus", "high"]
+        "lean": ["opus", "high"],
+        "ultra": ["opus", "high"]
       },
       "ladder": {
         "max": [
@@ -1521,6 +1613,12 @@
           ["opus", "high"],
           ["opus", "xhigh"],
           ["fable", "medium"]
+        ],
+        "ultra": [
+          ["opus", "high"],
+          ["opus", "xhigh"],
+          ["fable", "medium"],
+          ["fable", "high"]
         ]
       },
       "delegate": "reviewer",
@@ -1553,13 +1651,15 @@
         "max": ["opus", "medium"],
         "api": ["opus", "medium"],
         "pro": ["opus", "medium"],
-        "lean": ["sonnet", "high"]
+        "lean": ["sonnet", "high"],
+        "ultra": ["opus", "medium"]
       },
       "checked_start": {
         "max": ["opus", "medium"],
         "api": ["opus", "medium"],
         "pro": ["opus", "medium"],
-        "lean": ["sonnet", "high"]
+        "lean": ["sonnet", "high"],
+        "ultra": ["opus", "medium"]
       },
       "ladder": {
         "max": [
@@ -1580,6 +1680,11 @@
           ["sonnet", "high"],
           ["opus", "medium"],
           ["opus", "high"]
+        ],
+        "ultra": [
+          ["opus", "medium"],
+          ["opus", "high"],
+          ["fable", "medium"]
         ]
       },
       "delegate": null,
@@ -1618,13 +1723,15 @@
             "max": "fable",
             "api": "fable",
             "pro": "opus",
-            "lean": "opus"
+            "lean": "opus",
+            "ultra": "fable"
           },
           "effort_by_profile": {
             "max": "medium",
             "api": "medium",
             "pro": "high",
-            "lean": "high"
+            "lean": "high",
+            "ultra": "medium"
           },
           "confirm_on_profiles": [],
           "confirm_on_fable_escalation": [
@@ -1640,13 +1747,15 @@
             "max": "opus",
             "api": "opus",
             "pro": "opus",
-            "lean": "opus"
+            "lean": "opus",
+            "ultra": "opus"
           },
           "effort_by_profile": {
             "max": "high",
             "api": "medium",
             "pro": "high",
-            "lean": "medium"
+            "lean": "medium",
+            "ultra": "high"
           },
           "output": "Implemented code & tests strictly fulfilling the written spec"
         },
@@ -1657,13 +1766,15 @@
             "max": "haiku",
             "api": "haiku",
             "pro": "haiku",
-            "lean": "haiku"
+            "lean": "haiku",
+            "ultra": "haiku"
           },
           "effort_by_profile": {
             "max": "medium",
             "api": "medium",
             "pro": "medium",
-            "lean": "medium"
+            "lean": "medium",
+            "ultra": "medium"
           },
           "output": "Verbatim test, build, and lint results (<=100K context)"
         },
@@ -1675,13 +1786,15 @@
             "max": "opus",
             "api": "opus",
             "pro": "opus",
-            "lean": "opus"
+            "lean": "opus",
+            "ultra": "opus"
           },
           "effort_by_profile": {
             "max": "high",
             "api": "high",
             "pro": "high",
-            "lean": "high"
+            "lean": "high",
+            "ultra": "high"
           },
           "max_rounds": 3,
           "output": "Fresh-context review findings capped at 3 rounds before human/Fable escalation"
@@ -1706,13 +1819,15 @@
             "max": "fable",
             "api": "fable",
             "pro": "opus",
-            "lean": "fable"
+            "lean": "fable",
+            "ultra": "fable"
           },
           "effort_by_profile": {
             "max": "medium",
             "api": "medium",
             "pro": "xhigh",
-            "lean": "medium"
+            "lean": "medium",
+            "ultra": "medium"
           },
           "confirm_on_profiles": [
             "lean"
@@ -1726,13 +1841,15 @@
             "max": "opus",
             "api": "opus",
             "pro": "opus",
-            "lean": "opus"
+            "lean": "opus",
+            "ultra": "opus"
           },
           "effort_by_profile": {
             "max": "high",
             "api": "high",
             "pro": "high",
-            "lean": "high"
+            "lean": "high",
+            "ultra": "high"
           },
           "output": "Targeted fix + regression test implementing Fable's diagnosis"
         },
@@ -1743,13 +1860,15 @@
             "max": "haiku",
             "api": "haiku",
             "pro": "haiku",
-            "lean": "haiku"
+            "lean": "haiku",
+            "ultra": "haiku"
           },
           "effort_by_profile": {
             "max": "medium",
             "api": "medium",
             "pro": "medium",
-            "lean": "medium"
+            "lean": "medium",
+            "ultra": "medium"
           },
           "output": "Verbatim repro and regression test pass confirmation"
         }
@@ -1772,13 +1891,15 @@
             "max": "sonnet",
             "api": "sonnet",
             "pro": "sonnet",
-            "lean": "sonnet"
+            "lean": "sonnet",
+            "ultra": "sonnet"
           },
           "effort_by_profile": {
             "max": "high",
             "api": "high",
             "pro": "high",
-            "lean": "high"
+            "lean": "high",
+            "ultra": "high"
           },
           "output": "Per-shard structured findings with file:line citations (NEVER Haiku!)"
         },
@@ -1790,13 +1911,15 @@
             "max": "opus",
             "api": "opus",
             "pro": "opus",
-            "lean": "opus"
+            "lean": "opus",
+            "ultra": "opus"
           },
           "effort_by_profile": {
             "max": "high",
             "api": "high",
             "pro": "high",
-            "lean": "high"
+            "lean": "high",
+            "ultra": "high"
           },
           "output": "Cross-shard synthesis, invariant verification, and final report"
         }
@@ -1820,13 +1943,15 @@
             "max": "haiku",
             "api": "haiku",
             "pro": "haiku",
-            "lean": "haiku"
+            "lean": "haiku",
+            "ultra": "haiku"
           },
           "effort_by_profile": {
             "max": "medium",
             "api": "medium",
             "pro": "medium",
-            "lean": "medium"
+            "lean": "medium",
+            "ultra": "medium"
           },
           "output": "Exact file paths and line numbers only (<=100K ctx)"
         },
@@ -1837,13 +1962,15 @@
             "max": "sonnet",
             "api": "sonnet",
             "pro": "sonnet",
-            "lean": "sonnet"
+            "lean": "sonnet",
+            "ultra": "sonnet"
           },
           "effort_by_profile": {
             "max": "high",
             "api": "high",
             "pro": "high",
-            "lean": "high"
+            "lean": "high",
+            "ultra": "high"
           },
           "output": "Scoped code change adhering strictly to brief"
         },
@@ -1854,13 +1981,15 @@
             "max": "haiku",
             "api": "haiku",
             "pro": "haiku",
-            "lean": "haiku"
+            "lean": "haiku",
+            "ultra": "haiku"
           },
           "effort_by_profile": {
             "max": "medium",
             "api": "medium",
             "pro": "medium",
-            "lean": "medium"
+            "lean": "medium",
+            "ultra": "medium"
           },
           "output": "Verbatim test pass/fail output; escalate to implementer after 2 failures"
         }
@@ -1885,13 +2014,15 @@
             "max": "opus",
             "api": "opus",
             "pro": "opus",
-            "lean": "opus"
+            "lean": "opus",
+            "ultra": "opus"
           },
           "effort_by_profile": {
             "max": "low",
             "api": "low",
             "pro": "low",
-            "lean": "low"
+            "lean": "low",
+            "ultra": "low"
           },
           "output": "Fast initial candidate patch"
         },
@@ -1902,13 +2033,15 @@
             "max": "haiku",
             "api": "haiku",
             "pro": "haiku",
-            "lean": "haiku"
+            "lean": "haiku",
+            "ultra": "haiku"
           },
           "effort_by_profile": {
             "max": "medium",
             "api": "medium",
             "pro": "medium",
-            "lean": "medium"
+            "lean": "medium",
+            "ultra": "medium"
           },
           "output": "Exact pass/fail test oracle verdict"
         },
@@ -1920,13 +2053,15 @@
             "max": "opus",
             "api": "opus",
             "pro": "opus",
-            "lean": "opus"
+            "lean": "opus",
+            "ultra": "opus"
           },
           "effort_by_profile": {
             "max": "high",
             "api": "high",
             "pro": "high",
-            "lean": "high"
+            "lean": "high",
+            "ultra": "high"
           },
           "output": "High-effort resolution of failing tasks (~97% SWE-bench Pro @ $0.17 vs fixed high 95.3% @ $0.29)"
         }
@@ -3096,6 +3231,12 @@
             "[fable-confirmed]",
             "user approved fable"
           ]
+        },
+        "ultra": {
+          "allowed": true,
+          "auto_spawn": true,
+          "confirm_required": false,
+          "fallback": null
         }
       }
     },
@@ -3114,7 +3255,7 @@
   },
   "cards": {
     "max": [
-      "model-router (plugin v1.1.0, max plan). On every prompt, place the task yourself from the table below before you start, then act in this session's orchestrator role.",
+      "model-router (plugin v1.2.0, max plan). On every prompt, place the task yourself from the table below before you start, then act in this session's orchestrator role.",
       "- Orchestrator roles by session model: Haiku 5.5: Does not orchestrate. Answer quick and lookup tasks directly. For any other class, pass the user's prompt verbatim to that class's hand-up target, or say in one line which model to switch to. Sonnet 5.5: Orchestrates bounded, checkable work. For implement, digest, debug, research, architecture, risky and review work, your first step is to spawn the hand-up target with the user's prompt verbatim; do not start the work yourself, and never split judgment work into pieces. Opus 5.5: Full orchestrator and the default. Runs every playbook; reaches Fable only through the read-only architect. Fable 5.2: Runs architecture and judgment sessions. Builds go down to Opus through a written spec file.",
       "- Escalation: Classify the task from the routing card yourself. If the class's start model outranks this session's model, hand the task up whole to its hand-up target. Hand-up targets (pass the prompt verbatim): implement, debug → model-router:implementer (Opus 5.5 · high); architecture → model-router:architect (Fable 5.2 · medium); review → model-router:reviewer (Opus 5.5 · high); digest, research → general-purpose (omit subagent_type; model opus, effort high); risky → ask first, then model-router:implementer (Opus 5.5 · high). After 2 failed checks on the same problem, move the work up one tier: builder, then implementer, then architect. Never wait for the weaker model to notice it is stuck. Work that cannot be checked automatically and was written below Opus gets a reviewer at or above the author's tier. Risky work on a Haiku or Sonnet session: stop and ask the user before acting. Handoffs: Pass the user's prompt verbatim plus file paths; never paraphrase it. Specs and progress notes live in files, and the next agent gets the path.",
       "- Context: worker autoCompactWindow caps architect 300K, implementer 300K, reviewer 300K, digester 200K, builder 300K, locator 100K, runner 100K; digester shards <=120K tokens of source. Main session: /autocompact 500000. Write a handoff file at each milestone. When the work outgrows one agent, start a fresh agent on the handoff file plus the git diff; do not resume the old agent, because a resumed agent keeps its full history. Compaction is lossy, so scope tasks to finish before it fires.",
@@ -3131,7 +3272,7 @@
       "- Controls: /effort or one-turn ultrathink (xhigh; not ultracode) keeps the prompt cache; avoid mid-session /model (+42% cache-bust tax); keep 5m subagentPromptCacheTtl on fast workers. The advisor tool (/advisor <model> or --advisor) is the built-in form of 'cheap session, stronger help': the advisor sees the full conversation and toggling it keeps the cache, but the main model decides when to call it. Trial /advisor opus on Sonnet sessions; keep /advisor fable as an emergency fallback after Fable's 50% Max weekly meter is spent, because each advisor call re-sends the transcript. 'solo' turns routing off for one prompt; 'orchestrate' turns on active selective orchestration, and 'orchestrate' followed by the word low limits subagents to <=100K mechanical locator/runner calls."
     ],
     "api": [
-      "model-router (plugin v1.1.0, api plan). On every prompt, place the task yourself from the table below before you start, then act in this session's orchestrator role.",
+      "model-router (plugin v1.2.0, api plan). On every prompt, place the task yourself from the table below before you start, then act in this session's orchestrator role.",
       "- Orchestrator roles by session model: Haiku 5.5: Does not orchestrate. Answer quick and lookup tasks directly. For any other class, pass the user's prompt verbatim to that class's hand-up target, or say in one line which model to switch to. Sonnet 5.5: Orchestrates bounded, checkable work. For implement, digest, debug, research, architecture, risky and review work, your first step is to spawn the hand-up target with the user's prompt verbatim; do not start the work yourself, and never split judgment work into pieces. Opus 5.5: Full orchestrator and the default. Runs every playbook; reaches Fable only through the read-only architect. Fable 5.2: Runs architecture and judgment sessions. Builds go down to Opus through a written spec file.",
       "- Escalation: Classify the task from the routing card yourself. If the class's start model outranks this session's model, hand the task up whole to its hand-up target. Hand-up targets (pass the prompt verbatim): implement, debug → model-router:implementer (Opus 5.5 · high); architecture → model-router:architect (Fable 5.2 · medium); review → model-router:reviewer (Opus 5.5 · high); digest → general-purpose (omit subagent_type; model opus, effort medium); research → general-purpose (omit subagent_type; model fable, effort low); risky → ask first, then model-router:implementer (Opus 5.5 · high). After 2 failed checks on the same problem, move the work up one tier: builder, then implementer, then architect. Never wait for the weaker model to notice it is stuck. Work that cannot be checked automatically and was written below Opus gets a reviewer at or above the author's tier. Risky work on a Haiku or Sonnet session: stop and ask the user before acting. Handoffs: Pass the user's prompt verbatim plus file paths; never paraphrase it. Specs and progress notes live in files, and the next agent gets the path.",
       "- Context: worker autoCompactWindow caps architect 300K, implementer 300K, reviewer 300K, digester 200K, builder 300K, locator 100K, runner 100K; digester shards <=120K tokens of source. Main session: /autocompact 500000. Write a handoff file at each milestone. When the work outgrows one agent, start a fresh agent on the handoff file plus the git diff; do not resume the old agent, because a resumed agent keeps its full history. Compaction is lossy, so scope tasks to finish before it fires.",
@@ -3148,7 +3289,7 @@
       "- Controls: /effort or one-turn ultrathink (xhigh; not ultracode) keeps the prompt cache; avoid mid-session /model (+42% cache-bust tax); keep 5m subagentPromptCacheTtl on fast workers. The advisor tool (/advisor <model> or --advisor) is the built-in form of 'cheap session, stronger help': the advisor sees the full conversation and toggling it keeps the cache, but the main model decides when to call it. Trial /advisor opus on Sonnet sessions; keep /advisor fable as an emergency fallback after Fable's 50% Max weekly meter is spent, because each advisor call re-sends the transcript. 'solo' turns routing off for one prompt; 'orchestrate' turns on active selective orchestration, and 'orchestrate' followed by the word low limits subagents to <=100K mechanical locator/runner calls."
     ],
     "pro": [
-      "model-router (plugin v1.1.0, pro plan). On every prompt, place the task yourself from the table below before you start, then act in this session's orchestrator role.",
+      "model-router (plugin v1.2.0, pro plan). On every prompt, place the task yourself from the table below before you start, then act in this session's orchestrator role.",
       "- Orchestrator roles by session model: Haiku 5.5: Does not orchestrate. Answer quick and lookup tasks directly. For any other class, pass the user's prompt verbatim to that class's hand-up target, or say in one line which model to switch to. Sonnet 5.5: Orchestrates bounded, checkable work. For implement, digest, debug, research, architecture, risky and review work, your first step is to spawn the hand-up target with the user's prompt verbatim; do not start the work yourself, and never split judgment work into pieces. Opus 5.5: Full orchestrator and the default. Runs every playbook; reaches Fable only through the read-only architect.",
       "- Escalation: Classify the task from the routing card yourself. If the class's start model outranks this session's model, hand the task up whole to its hand-up target. Hand-up targets (pass the prompt verbatim): implement, debug → model-router:implementer (Opus 5.5 · high); architecture → model-router:architect (Opus 5.5 · high); review → model-router:reviewer (Opus 5.5 · high); digest, research → general-purpose (omit subagent_type; model opus, effort high); risky → ask first, then model-router:implementer (Opus 5.5 · high). After 2 failed checks on the same problem, move the work up one tier: builder, then implementer, then architect. Never wait for the weaker model to notice it is stuck. Work that cannot be checked automatically and was written below Opus gets a reviewer at or above the author's tier. Risky work on a Haiku or Sonnet session: stop and ask the user before acting. Handoffs: Pass the user's prompt verbatim plus file paths; never paraphrase it. Specs and progress notes live in files, and the next agent gets the path.",
       "- Context: worker autoCompactWindow caps architect 300K, implementer 300K, reviewer 300K, digester 200K, builder 300K, locator 100K, runner 100K; digester shards <=120K tokens of source. Main session: /autocompact 500000. Write a handoff file at each milestone. When the work outgrows one agent, start a fresh agent on the handoff file plus the git diff; do not resume the old agent, because a resumed agent keeps its full history. Compaction is lossy, so scope tasks to finish before it fires.",
@@ -3165,7 +3306,7 @@
       "- Controls: /effort or one-turn ultrathink (xhigh; not ultracode) keeps the prompt cache; avoid mid-session /model (+42% cache-bust tax); keep 5m subagentPromptCacheTtl on fast workers. The advisor tool (/advisor <model> or --advisor) is the built-in form of 'cheap session, stronger help': the advisor sees the full conversation and toggling it keeps the cache, but the main model decides when to call it. Trial /advisor opus on Sonnet sessions; keep /advisor fable as an emergency fallback after Fable's 50% Max weekly meter is spent, because each advisor call re-sends the transcript. 'solo' turns routing off for one prompt; 'orchestrate' turns on active selective orchestration, and 'orchestrate' followed by the word low limits subagents to <=100K mechanical locator/runner calls."
     ],
     "lean": [
-      "model-router (plugin v1.1.0, lean plan). On every prompt, place the task yourself from the table below before you start, then act in this session's orchestrator role.",
+      "model-router (plugin v1.2.0, lean plan). On every prompt, place the task yourself from the table below before you start, then act in this session's orchestrator role.",
       "- Orchestrator roles by session model: Haiku 5.5: Does not orchestrate. Answer quick and lookup tasks directly. For any other class, pass the user's prompt verbatim to that class's hand-up target, or say in one line which model to switch to. Sonnet 5.5: Orchestrates bounded, checkable work. For implement, digest, debug, research, architecture, risky and review work, your first step is to spawn the hand-up target with the user's prompt verbatim; do not start the work yourself, and never split judgment work into pieces. Opus 5.5: Full orchestrator and the default. Runs every playbook; reaches Fable only through the read-only architect. Fable 5.2: Runs architecture and judgment sessions. Builds go down to Opus through a written spec file.",
       "- Escalation: Classify the task from the routing card yourself. If the class's start model outranks this session's model, hand the task up whole to its hand-up target. Hand-up targets (pass the prompt verbatim): implement, debug → model-router:implementer (Opus 5.5 · high); architecture → model-router:architect (Fable 5.2 · medium, confirm first); review → model-router:reviewer (Opus 5.5 · high); digest → general-purpose (omit subagent_type; model opus, effort medium); research → general-purpose (omit subagent_type; model opus, effort high); risky → ask first, then model-router:implementer (Opus 5.5 · high). After 2 failed checks on the same problem, move the work up one tier: builder, then implementer, then architect. Never wait for the weaker model to notice it is stuck. Work that cannot be checked automatically and was written below Opus gets a reviewer at or above the author's tier. Risky work on a Haiku or Sonnet session: stop and ask the user before acting. Handoffs: Pass the user's prompt verbatim plus file paths; never paraphrase it. Specs and progress notes live in files, and the next agent gets the path.",
       "- Context: worker autoCompactWindow caps architect 300K, implementer 300K, reviewer 300K, digester 200K, builder 300K, locator 100K, runner 100K; digester shards <=120K tokens of source. Main session: /autocompact 500000. Write a handoff file at each milestone. When the work outgrows one agent, start a fresh agent on the handoff file plus the git diff; do not resume the old agent, because a resumed agent keeps its full history. Compaction is lossy, so scope tasks to finish before it fires.",
@@ -3175,6 +3316,23 @@
       "- These questions place a task. Can the result be checked cheaply (tests, command, fact lookup)? Start on the pair in parentheses and climb on failure. Is it a small bug (<40 LOC) with all relevant code in the prompt and a clear check? Treat as a scoped edit: Sonnet 5.5 · high (or delegate to builder), and verify with runner. Does the prompt explicitly name an effort level? Honor the named effort on the start model of that kind of work, except risky work never steps below Opus 5.5 · high and coding subagents never default to max without explicit user override. Has Opus failed twice on the same root cause or started looping on speculative edge cases? Trigger unblock_loop: spawn read-only architect (Fable medium/high) with concise repro + failed hypotheses to diagnose blind spots, then implement on Opus. Do you need a different model for a subtask inside a warm session? Delegate via an isolated non-fork subagent (or adjust /effort / ultrathink, which preserves prompt cache) instead of switching the main session's /model mid-conversation (+42% cache-bust tax). What does a mistake cost? Security, auth, secrets, payments, destructive migrations, live prod, legal or medical stakes make the task risky (plan first, never lower than Opus 5.5 · high).",
       "- Subagents: single-loop first for <=1-context and <40 LOC work; shard >1-context corpora flat to digester, never Haiku. Pass a named subagent_type when routing model or effort; leaving it out starts a general-purpose agent, and a fork (subagent_type \"fork\") always runs on this model, so never give a fork a model or effort. model-router:architect (Fable 5.2 · medium, read-only, confirm first); model-router:implementer (Opus 5.5 · high); model-router:reviewer (Opus 5.5 · high, read-only); model-router:digester (Sonnet 5.5 · high, read-only); model-router:builder (Sonnet 5.5 · high); model-router:locator (Haiku 5.5 · medium, read-only); model-router:runner (Haiku 5.5 · medium, read-only).",
       "- Five playbooks: spec_then_build: architect (Opus 5.5 · high) → implementer (Opus 5.5 · medium) → runner (Haiku 5.5 · medium) → reviewer? (Opus 5.5 · high); unblock_loop: architect (Fable 5.2 · medium) → implementer (Opus 5.5 · high) → runner (Haiku 5.5 · medium); multi_window_digest: digester (Sonnet 5.5 · high) → main (Opus 5.5 · high); scoped_build: locator? (Haiku 5.5 · medium) → builder (Sonnet 5.5 · high) → runner (Haiku 5.5 · medium); checkable_escalation: implementer (Opus 5.5 · low escalation_pass1=true) → runner (Haiku 5.5 · medium) → implementer (Opus 5.5 · high). Written-spec handoff: stepping down a model tier drops preserved thinking and the prompt cache, so always hand over a self-contained written spec (goals, invariants, file contracts, verification commands).",
+      "- Spawn table (PreToolUse guard on Agent|Task, by agent, model and effort only): Haiku only on locator and runner (never digestion, research, coding, debug or review, never >100K context, 5x cliff); never Opus low outside checkable_escalation pass-1 (escalation_pass1=true); never Fable max or Sonnet max on coding; never Haiku low; never a model or effort on a fork. Built-in and third-party agents spawned without a model pass. Use 64K-128K max_tokens on Opus/Fable, never 16K.",
+      "- Advisory: open with '⚙ Better on <model> · <effort>: <reason>' only when this session is mismatched and you are not delegating; say nothing when it fits; add one short summary line after delegating.",
+      "- Safety fallbacks: both Opus 5.5 and Fable 5.2 run cyber/bio/RSI safety classifiers (cyber -> Opus 4.8, bio/RSI -> Opus 5; Shade IPI 99.46% Fable / 64% Opus fallback hazard -> advise /config ask-each-time; vetted orgs use claude-mythos-5-2); Sonnet 5.5 -> Sonnet 5 cyber/RSI, bio refusal; Haiku 5.5 -> refusal.",
+      "- Pricing ($/MTok in/out): Haiku $0.1/$0.5 (cache $0.01) 5x >100K; Sonnet $2/$10 (cache $0.1); Opus $4/$20 (cache $0.2); Fable $8/$40 (cache $0.2).",
+      "- Controls: /effort or one-turn ultrathink (xhigh; not ultracode) keeps the prompt cache; avoid mid-session /model (+42% cache-bust tax); keep 5m subagentPromptCacheTtl on fast workers. The advisor tool (/advisor <model> or --advisor) is the built-in form of 'cheap session, stronger help': the advisor sees the full conversation and toggling it keeps the cache, but the main model decides when to call it. Trial /advisor opus on Sonnet sessions; keep /advisor fable as an emergency fallback after Fable's 50% Max weekly meter is spent, because each advisor call re-sends the transcript. 'solo' turns routing off for one prompt; 'orchestrate' turns on active selective orchestration, and 'orchestrate' followed by the word low limits subagents to <=100K mechanical locator/runner calls."
+    ],
+    "ultra": [
+      "model-router (plugin v1.2.0, ultra plan). On every prompt, place the task yourself from the table below before you start, then act in this session's orchestrator role.",
+      "- Orchestrator roles by session model: Haiku 5.5: Does not orchestrate. Answer quick and lookup tasks directly. For any other class, pass the user's prompt verbatim to that class's hand-up target, or say in one line which model to switch to. Sonnet 5.5: Orchestrates bounded, checkable work. For implement, digest, debug, research, architecture, risky and review work, your first step is to spawn the hand-up target with the user's prompt verbatim; do not start the work yourself, and never split judgment work into pieces. Opus 5.5: Full orchestrator and the default. Runs every playbook; reaches Fable only through the read-only architect. Fable 5.2: Runs architecture and judgment sessions. Builds go down to Opus through a written spec file.",
+      "- Escalation: Classify the task from the routing card yourself. If the class's start model outranks this session's model, hand the task up whole to its hand-up target. Hand-up targets (pass the prompt verbatim): implement, debug → model-router:implementer (Opus 5.5 · high); architecture → model-router:architect (Fable 5.2 · medium); review → model-router:reviewer (Opus 5.5 · high); digest, research → general-purpose (omit subagent_type; model opus, effort high); risky → ask first, then model-router:implementer (Opus 5.5 · high). After 2 failed checks on the same problem, move the work up one tier: builder, then implementer, then architect. Never wait for the weaker model to notice it is stuck. Work that cannot be checked automatically and was written below Opus gets a reviewer at or above the author's tier. Risky work on a Haiku or Sonnet session: stop and ask the user before acting. Handoffs: Pass the user's prompt verbatim plus file paths; never paraphrase it. Specs and progress notes live in files, and the next agent gets the path.",
+      "- Context: worker autoCompactWindow caps architect 300K, implementer 300K, reviewer 300K, digester 200K, builder 300K, locator 100K, runner 100K; digester shards <=120K tokens of source. Main session: /autocompact 500000. Write a handoff file at each milestone. When the work outgrows one agent, start a fresh agent on the handoff file plus the git diff; do not resume the old agent, because a resumed agent keeps its full history. Compaction is lossy, so scope tasks to finish before it fires.",
+      "- Profile economics: Ultra plan, routed exactly like max (Fable gets the same 50% weekly share as on Max, so fable_weight stays 4x).",
+      "- Provability: Opus 5.5 does provable, checkable engineering (building from specs, multi-file builds, test harnesses, audits; ~4x Max headroom). Fable 5.2 does judgment that no test can check (architecture, creative or UI taste, blind-spot audits) and breaks stuck Opus loops.",
+      "- Where each kind of work starts (ultra plan). The first pair is the start, a pair in parentheses is the start when a cheap check exists, and pairs after 'then' are climb steps: quick (short factual question, syntax lookup, or small formatting transform): Haiku 5.5 · medium (Haiku 5.5 · low with a cheap check), then Haiku 5.5 · high → Sonnet 5.5 · medium, <=100K; lookup (find exact file paths, grep symbols, list files, or run test commands verbatim): Haiku 5.5 · medium, then Haiku 5.5 · high → Sonnet 5.5 · high, <=100K; write (drafting prose, docs, emails, copy, explanations, or day-to-day schedules): Sonnet 5.5 · medium, then Opus 5.5 · medium → Opus 5.5 · high → Fable 5.2 · medium; edit (bounded single-module edit, small bugfix, migration, or script with clear verification): Sonnet 5.5 · high (Sonnet 5.5 · medium with a cheap check), then Opus 5.5 · medium → Opus 5.5 · high; implement (multi-file feature build, implementing from a spec, complex refactor, or test harness), digest (understand a codebase, synthesize many files, find missing edge cases, or audit large logs): Opus 5.5 · high (Opus 5.5 · medium with a cheap check), then Opus 5.5 · xhigh → Fable 5.2 · high; debug (investigate an unknown bug, race condition, SRE failure, or unblock a stuck fix loop): Opus 5.5 · high (Opus 5.5 · medium with a cheap check), then Opus 5.5 · xhigh → Fable 5.2 · high → Fable 5.2 · xhigh; research (multi-source research, technical comparison, fact-checking, or scientific analysis): Opus 5.5 · high (Opus 5.5 · medium with a cheap check), then Fable 5.2 · medium → Fable 5.2 · high → Fable 5.2 · xhigh; architecture (foundational system architecture, technical spec design, major refactor plan, or creative options): Fable 5.2 · medium, plan first, then Fable 5.2 · high → Fable 5.2 · xhigh; risky (security, auth, secrets, payments, data deletion/migration, live prod infra, legal or medical stakes): Opus 5.5 · high, plan first, never lower, then Opus 5.5 · xhigh; review (review diffs, audit PRs, verify correctness, or hunt architectural blind spots): Opus 5.5 · high, then Opus 5.5 · xhigh → Fable 5.2 · medium → Fable 5.2 · high, never below author tier, <=3 rounds. Priority: risky, debug, architecture, digest, implement, review, research, edit, write, lookup, quick. Unsure: Opus 5.5 · medium. Excluded from coding ladders: max (reserve strictly for explicit user math/science ceilings).",
+      "- These questions place a task. Can the result be checked cheaply (tests, command, fact lookup)? Start on the pair in parentheses and climb on failure. Is it a small bug (<40 LOC) with all relevant code in the prompt and a clear check? Treat as a scoped edit: Sonnet 5.5 · high (or delegate to builder), and verify with runner. Does the prompt explicitly name an effort level? Honor the named effort on the start model of that kind of work, except risky work never steps below Opus 5.5 · high and coding subagents never default to max without explicit user override. Has Opus failed twice on the same root cause or started looping on speculative edge cases? Trigger unblock_loop: spawn read-only architect (Fable medium/high) with concise repro + failed hypotheses to diagnose blind spots, then implement on Opus. Do you need a different model for a subtask inside a warm session? Delegate via an isolated non-fork subagent (or adjust /effort / ultrathink, which preserves prompt cache) instead of switching the main session's /model mid-conversation (+42% cache-bust tax). What does a mistake cost? Security, auth, secrets, payments, destructive migrations, live prod, legal or medical stakes make the task risky (plan first, never lower than Opus 5.5 · high).",
+      "- Subagents: single-loop first for <=1-context and <40 LOC work; shard >1-context corpora flat to digester, never Haiku. Pass a named subagent_type when routing model or effort; leaving it out starts a general-purpose agent, and a fork (subagent_type \"fork\") always runs on this model, so never give a fork a model or effort. model-router:architect (Fable 5.2 · medium, read-only); model-router:implementer (Opus 5.5 · high); model-router:reviewer (Opus 5.5 · high, read-only); model-router:digester (Sonnet 5.5 · high, read-only); model-router:builder (Sonnet 5.5 · high); model-router:locator (Haiku 5.5 · medium, read-only); model-router:runner (Haiku 5.5 · medium, read-only).",
+      "- Five playbooks: spec_then_build: architect (Fable 5.2 · medium) → implementer (Opus 5.5 · high) → runner (Haiku 5.5 · medium) → reviewer? (Opus 5.5 · high); unblock_loop: architect (Fable 5.2 · medium) → implementer (Opus 5.5 · high) → runner (Haiku 5.5 · medium); multi_window_digest: digester (Sonnet 5.5 · high) → main (Opus 5.5 · high); scoped_build: locator? (Haiku 5.5 · medium) → builder (Sonnet 5.5 · high) → runner (Haiku 5.5 · medium); checkable_escalation: implementer (Opus 5.5 · low escalation_pass1=true) → runner (Haiku 5.5 · medium) → implementer (Opus 5.5 · high). Written-spec handoff: stepping down a model tier drops preserved thinking and the prompt cache, so always hand over a self-contained written spec (goals, invariants, file contracts, verification commands).",
       "- Spawn table (PreToolUse guard on Agent|Task, by agent, model and effort only): Haiku only on locator and runner (never digestion, research, coding, debug or review, never >100K context, 5x cliff); never Opus low outside checkable_escalation pass-1 (escalation_pass1=true); never Fable max or Sonnet max on coding; never Haiku low; never a model or effort on a fork. Built-in and third-party agents spawned without a model pass. Use 64K-128K max_tokens on Opus/Fable, never 16K.",
       "- Advisory: open with '⚙ Better on <model> · <effort>: <reason>' only when this session is mismatched and you are not delegating; say nothing when it fits; add one short summary line after delegating.",
       "- Safety fallbacks: both Opus 5.5 and Fable 5.2 run cyber/bio/RSI safety classifiers (cyber -> Opus 4.8, bio/RSI -> Opus 5; Shade IPI 99.46% Fable / 64% Opus fallback hazard -> advise /config ask-each-time; vetted orgs use claude-mythos-5-2); Sonnet 5.5 -> Sonnet 5 cyber/RSI, bio refusal; Haiku 5.5 -> refusal.",

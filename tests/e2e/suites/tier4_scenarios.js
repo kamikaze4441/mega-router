@@ -366,14 +366,14 @@ registerTest({
 });
 
 // ===========================================================================
-// Scenario #4 — Complete Dual-Surface v1.1.0 Release Verification & Upload Audit
+// Scenario #4 — Complete Dual-Surface v1.2.0 Release Verification & Upload Audit
 // ===========================================================================
 
 registerTest({
   id: "T4-S4",
   tier: 4,
   features: ["F1", "F2", "F7", "F8", "F9", "F10", "F13"],
-  title: "Scenario #4: Complete dual-surface v1.1.0 release verification, binary ZIP extraction & upload audit",
+  title: "Scenario #4: Complete dual-surface v1.2.0 release verification, binary ZIP extraction & upload audit",
   fn() {
     // 1-2. Evidence frontier & build zero-drift checks
     assertExitZero(runCli(FRONTIER_SCRIPT, ["--check"]), "Step 1 frontier.js --check failed");
@@ -381,7 +381,7 @@ registerTest({
 
     // 3-4. Package ZIP & independent binary extraction + full Anthropic upload audit
     withTempDir("mmr-e2e-rel-", (tmpDir) => {
-      const zipPath = path.join(tmpDir, "mega-router-1.1.0.zip");
+      const zipPath = path.join(tmpDir, "mega-router-1.2.0.zip");
       assertExitZero(
         runCli(PACKAGE_SCRIPT, ["--check", "--out", zipPath]),
         "Step 3 package-skill.js --check --out failed"
@@ -422,12 +422,12 @@ registerTest({
     const inputs = readRepoJson("evidence/routing-inputs.json");
     const policy = readRepoJson("plugins/model-router/scripts/policy.json");
 
-    assertEqual(pj.version, "1.1.0", "plugin.json 1.1.0 lock");
-    assertEqual(inputs.version, "1.1.0", "routing-inputs.json 1.1.0 lock");
-    assertEqual(policy.version, "1.1.0", "policy.json 1.1.0 lock");
+    assertEqual(pj.version, "1.2.0", "plugin.json 1.2.0 lock");
+    assertEqual(inputs.version, "1.2.0", "routing-inputs.json 1.2.0 lock");
+    assertEqual(policy.version, "1.2.0", "policy.json 1.2.0 lock");
     const mktVers = getMarketplaceVersions(mkt);
     assertGte(mktVers.length, 1, "marketplace.json version missing");
-    for (const v of mktVers) assertEqual(v.value, "1.1.0", `marketplace.json ${v.path} 1.1.0 lock`);
+    for (const v of mktVers) assertEqual(v.value, "1.2.0", `marketplace.json ${v.path} 1.2.0 lock`);
 
     // 7 camelCase agents + no scout
     const agentFiles = fs.readdirSync(repoPath("plugins/model-router/agents")).filter((f) => f.endsWith(".md")).sort();
@@ -493,7 +493,7 @@ registerTest({
 
     const byProf = {};
 
-    for (const prof of ["pro", "lean", "api", "max"]) {
+    for (const prof of ["pro", "lean", "api", "max", "ultra"]) {
       const sess = createHookSession({ profile: prof, sessionId: `s-${prof}`, useHookFlag: true });
       try {
         const startRes = sess.start({ source: "startup", model: "claude-opus-5-5" });
@@ -538,6 +538,12 @@ registerTest({
     assertEqual(byProf.max.c1.temperament, "judgment", "max P1 temperament");
     assertEqual(byProf.max.c2.model, "opus", "max P2 provable must route to opus");
     assertEqual(byProf.max.c2.temperament, "provable", "max P2 temperament");
+
+    // ultra is max under its own name: same placements as max
+    for (const k of ["c1", "c2", "c3"]) {
+      assertEqual(byProf.ultra[k].model, byProf.max[k].model, `ultra ${k} model must equal max`);
+      assertEqual(byProf.ultra[k].effort, byProf.max[k].effort, `ultra ${k} effort must equal max`);
+    }
 
     // api assertions: P1 Fable + fable_weight===1 (defaulting to 1 if omitted)
     assertEqual(byProf.api.c1.model, "fable", "api P1 judgment must route to fable");

@@ -1,4 +1,4 @@
-# Platform & Surface Guide (v1.1.0)
+# Platform & Surface Guide (v1.2.0)
 
 ## 1. Four-Surface Capability Matrix
 

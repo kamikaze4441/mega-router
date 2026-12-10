@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 "use strict";
-// mega-router v1.1.0 — Single-Source-of-Truth Build & Drift Checker
+// mega-router v1.2.0 — Single-Source-of-Truth Build & Drift Checker
 // Zero external dependencies (Node 18+ built-ins ONLY: fs, path, crypto).
 //
 // Reads & validates:
@@ -79,7 +79,7 @@ const VALID_CSV_EFFORTS = new Set([
   "unspecified",
 ]);
 
-const EXPECTED_PROFILES = ["max", "api", "pro", "lean"];
+const EXPECTED_PROFILES = ["max", "api", "pro", "lean", "ultra"];
 const EXPECTED_MODELS = ["haiku", "sonnet", "opus", "fable"];
 const EXPECTED_AGENTS = [
   "architect",
@@ -321,6 +321,21 @@ function expandRuleText(inputs, rule, profile = "max") {
     out = out.replace(/\{where\}/g, "the resolved model");
   }
   return out;
+}
+
+/** Profiles that declare same_tables_as (ultra -> max): [[name, base], ...] in EXPECTED_PROFILES order. */
+function sameTableProfiles(inputs) {
+  return EXPECTED_PROFILES.filter((p) => inputs.profiles[p] && inputs.profiles[p].same_tables_as).map((p) => [
+    p,
+    inputs.profiles[p].same_tables_as,
+  ]);
+}
+
+/** e.g. "`ultra` uses the `max` tables" (no final period; "" when no profile declares same_tables_as). */
+function sameTableNote(inputs) {
+  return sameTableProfiles(inputs)
+    .map(([p, base]) => `\`${p}\` uses the \`${base}\` tables`)
+    .join("; ");
 }
 
 function stepPair(step, prof = "max") {
@@ -841,7 +856,7 @@ function validateInputs(inputs, sourceRegistry, csvSourcesUsed = null, bySourceB
   };
 
   check(inputs.schema_version === 3, `schema_version must be 3 (got ${inputs.schema_version})`);
-  check(inputs.version === "1.1.0", `version must be "1.1.0" (got ${inputs.version})`);
+  check(inputs.version === "1.2.0", `version must be "1.2.0" (got ${inputs.version})`);
   check(inputs.default_profile === "max", `default_profile must be "max" (got ${inputs.default_profile})`);
 
   // Trust weights
@@ -1166,7 +1181,7 @@ function validateInputs(inputs, sourceRegistry, csvSourcesUsed = null, bySourceB
     const pKeys = Object.keys(inputs.profiles);
     check(
       pKeys.length === EXPECTED_PROFILES.length && EXPECTED_PROFILES.every((p) => hasOwn(inputs.profiles, p)),
-      `profiles must contain exact 4 keys: ${EXPECTED_PROFILES.join(", ")}`
+      `profiles must contain exact ${EXPECTED_PROFILES.length} keys: ${EXPECTED_PROFILES.join(", ")}`
     );
     for (const profName of EXPECTED_PROFILES) {
       const pf = inputs.profiles[profName];
@@ -1208,6 +1223,43 @@ function validateInputs(inputs, sourceRegistry, csvSourcesUsed = null, bySourceB
       }
       check(inputs.profiles.lean.auto_spawn_fable === false, "profiles.lean.auto_spawn_fable must be false");
       check(inputs.profiles.lean.fable_confirm_required === true, "profiles.lean.fable_confirm_required must be true");
+    }
+    // A profile that declares same_tables_as (ultra -> max) must match its base everywhere it routes.
+    for (const profName of EXPECTED_PROFILES) {
+      const pf = inputs.profiles[profName];
+      if (!isPlainObject(pf) || pf.same_tables_as === undefined) continue;
+      const base = pf.same_tables_as;
+      const bp = inputs.profiles[base];
+      check(
+        EXPECTED_PROFILES.includes(base) && base !== profName && isPlainObject(bp) && bp.same_tables_as === undefined,
+        `profiles.${profName}.same_tables_as must name another profile without same_tables_as (got "${base}")`
+      );
+      if (!isPlainObject(bp)) continue;
+      const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+      for (const k of ["models", "fable_weight", "auto_spawn_fable", "fable_confirm_required"]) {
+        check(same(pf[k], bp[k]), `profiles.${profName}.${k} must equal profiles.${base}.${k} (same_tables_as)`);
+      }
+      for (const [clsName, cls] of Object.entries(isPlainObject(inputs.classes) ? inputs.classes : {})) {
+        for (const t of ["start", "checked_start", "ladder"]) {
+          if (!isPlainObject(cls) || !isPlainObject(cls[t])) continue;
+          check(same(cls[t][profName], cls[t][base]), `classes.${clsName}.${t}.${profName} must equal ${t}.${base} (same_tables_as)`);
+        }
+      }
+      for (const [plId, pl] of Object.entries(isPlainObject(inputs.pipelines) ? inputs.pipelines : {})) {
+        for (const st of (isPlainObject(pl) && Array.isArray(pl.steps) ? pl.steps : [])) {
+          for (const t of ["model_by_profile", "effort_by_profile"]) {
+            if (!isPlainObject(st[t])) continue;
+            check(same(st[t][profName], st[t][base]), `pipelines.${plId}.${st.phase}.${t}.${profName} must equal ${base} (same_tables_as)`);
+          }
+          for (const t of ["confirm_on_profiles", "confirm_on_fable_escalation"]) {
+            if (!Array.isArray(st[t])) continue;
+            check(
+              st[t].includes(profName) === st[t].includes(base),
+              `pipelines.${plId}.${st.phase}.${t} must list ${profName} exactly when it lists ${base} (same_tables_as)`
+            );
+          }
+        }
+      }
     }
   }
 
@@ -2148,6 +2200,7 @@ function buildSessionCards(policy) {
     else if (prof === "api") profLine = `Direct API plan (cache-read parity: Fable $${Number(models.fable.cache_read_per_mtok).toFixed(2)} == Opus $${Number(models.opus.cache_read_per_mtok).toFixed(2)}/MTok; fable_weight=${profObj.fable_weight}x).`;
     else if (prof === "pro") profLine = `Pro plan (no included Fable allowance; escalations cap at ${lab("opus")}; architect uses ${lab(policy.agents.architect.pro_fallback_model || "opus", policy.agents.architect.pro_fallback_effort || "high")}).`;
     else if (prof === "lean") profLine = `Lean conservation plan (fable_weight=${profObj.fable_weight}x; Fable is never spawned automatically, so confirm with the user before escalating to Fable).`;
+    else if (prof === "ultra") profLine = `Ultra plan, routed exactly like max (Fable gets the same ${sub.fable_weekly_cap_pct || 50}% weekly share as on Max, so fable_weight stays ${profObj.fable_weight}x).`;
     else profLine = `${prof} plan.`;
     const provLine = prof === "pro"
       ? `${lab("opus")} does provable, checkable engineering (building from specs, multi-file builds, test harnesses, audits). Pro has no Fable tier, so use ${lab("opus")} high or xhigh for architectural judgment and for breaking stuck loops.`
@@ -2456,7 +2509,7 @@ function buildStandaloneSkillMd(inputs, csvSummary) {
     "",
     ...buildCompactClassTableLines(inputs),
     "",
-    `- **Override rules:** (1) \`small_bug\`: \`<${sbRule.max_code_lines} LOC\` bug with code in prompt and clear check -> \`${sbRule.as}\` (\`${pairShort(inputs.classes[sbRule.as].start.max)}\`). (2) \`named_effort\`: explicit effort wins except \`${neRule.floor_class}\` never drops below \`${pairShort(inputs.classes[neRule.floor_class].start.max)}\` and coding never defaults to \`${inputs.excluded_coding_efforts.join("/")}\`. (3) \`unblock_escalation\`: after ${ubRule.max_failed_attempts} failed Opus root-cause attempts -> \`unblock_loop\`. (4) \`cache_preservation\`: adjust \`/effort\` or delegate via non-fork subagent instead of switching session model mid-chat. Full 4-profile ladders & safety table: [references/routing-matrix.md](references/routing-matrix.md).`,
+    `- **Override rules:** (1) \`small_bug\`: \`<${sbRule.max_code_lines} LOC\` bug with code in prompt and clear check -> \`${sbRule.as}\` (\`${pairShort(inputs.classes[sbRule.as].start.max)}\`). (2) \`named_effort\`: explicit effort wins except \`${neRule.floor_class}\` never drops below \`${pairShort(inputs.classes[neRule.floor_class].start.max)}\` and coding never defaults to \`${inputs.excluded_coding_efforts.join("/")}\`. (3) \`unblock_escalation\`: after ${ubRule.max_failed_attempts} failed Opus root-cause attempts -> \`unblock_loop\`. (4) \`cache_preservation\`: adjust \`/effort\` or delegate via non-fork subagent instead of switching session model mid-chat. Full ${EXPECTED_PROFILES.length}-profile ladders & safety table: [references/routing-matrix.md](references/routing-matrix.md).`,
     "",
     "## 3. Single-Loop First, Haiku Boundary & 7 Subagent Roles",
     "",
@@ -2553,7 +2606,7 @@ function buildReferenceRoutingMatrix(inputs, csvSummary) {
   lines.push("");
   lines.push(`Both ${mO.label} and ${mF.label} run cyber/bio/RSI classifiers on 1P surfaces (cyber -> ${cyberFb}, bio/RSI -> ${bioFb}). Advise configuring \`/config\` to ask before silent fallback on untrusted security inputs.`);
   lines.push("");
-  lines.push("## 4. Four Billing / Subscription Profiles");
+  lines.push(`## 4. Billing / Subscription Profiles (${EXPECTED_PROFILES.length})`);
   lines.push("");
   lines.push("| Profile | Models | `fable_weight` | Auto-Spawn Fable | Confirm Fable | Purpose |");
   lines.push("| --- | --- | ---: | --- | --- | --- |");
@@ -2564,11 +2617,16 @@ function buildReferenceRoutingMatrix(inputs, csvSummary) {
     );
   }
   lines.push("");
-  lines.push("## 5. Complete 12-Class × 4-Profile Routing Ladders");
+  lines.push(`## 5. Complete 12-Class × ${EXPECTED_PROFILES.length}-Profile Routing Ladders`);
   lines.push("");
   for (const pKey of EXPECTED_PROFILES) {
     lines.push(`### Profile: \`${pKey}\` (fable_weight=${inputs.profiles[pKey].fable_weight.toFixed(1)}x)`);
     lines.push("");
+    if (inputs.profiles[pKey].same_tables_as) {
+      lines.push(`Same ladders as \`${inputs.profiles[pKey].same_tables_as}\` above (\`same_tables_as\` in routing-inputs.json; the build checks that every start, checked start and ladder matches).`);
+      lines.push("");
+      continue;
+    }
     lines.push("| Class | Temp | Start | Checked Start | Full Ladder | Delegate / Pipeline |");
     lines.push("| --- | --- | --- | --- | --- | --- |");
     for (const clsName of inputs.class_order) {
@@ -2946,7 +3004,7 @@ function buildPluginRouteSkillMd(inputs) {
   const lines = [
     `Answer concisely (at most 12 lines) for \`"$ARGUMENTS"\` using the v${inputs.version} routing table below.`,
     "",
-    "1. **Classify the task:** Name its class (1 of 12), temperament (`mechanical` | `provable` | `judgment`), start `(model, effort)` + checked start for the active profile (`max` default, or `api`/`pro`/`lean`), matching playbook (`spec_then_build`, `unblock_loop`, `multi_window_digest`, `scoped_build`, `checkable_escalation`, or solo), and subagent role (from the 7 `model-router:*` agents).",
+    "1. **Classify the task:** Name its class (1 of 12), temperament (`mechanical` | `provable` | `judgment`), start `(model, effort)` + checked start for the active profile (`max` default, `ultra` same as `max`, or `api`/`pro`/`lean`), matching playbook (`spec_then_build`, `unblock_loop`, `multi_window_digest`, `scoped_build`, `checkable_escalation`, or solo), and subagent role (from the 7 `model-router:*` agents).",
     `2. **Apply override rules:** \`small_bug\` (\`<${sbRule.max_code_lines} LOC\` with code in prompt + clear check -> \`${sbRule.as}\`, \`${pairLabel(inputs, inputs.classes[sbRule.as].start.max)}\`); \`named_effort\` wins except \`${neRule.floor_class}\` floor (\`${pairLabel(inputs, inputs.classes[neRule.floor_class].start.max)}\`) and \`${inputs.excluded_coding_efforts.join("/")}\` excluded from coding ladders; \`unblock_escalation\` after ${ubRule.max_failed_attempts} failed Opus attempts. For \`risky\` work on Haiku or Sonnet, **ask before acting** and plan first.`,
     "",
     "## 12 Classes & 4-Profile Ladders",
@@ -3008,7 +3066,7 @@ function buildPluginReadme(inputs, csvSummary) {
   const lines = [
     `# model-router (Claude Code plugin v${inputs.version})`,
     "",
-    `Evidence-driven, phase-aware model, effort, and subagent router for Claude Code grounded in ${csvSummary.total_rows} verified multi-source benchmark rows (${csvSummary.sources_in_csv} CSV / ${csvSummary.sources_registered} registered sources, ${csvSummary.non_vendor_pct}% non-vendor). Embeds the Opus-vs-Fable provability axis, single-loop-first selective orchestration, 12 task classes, 5 multi-phase playbooks, and 4 billing profiles (\`max\`, \`api\`, \`pro\`, \`lean\`).`,
+    `Evidence-driven, phase-aware model, effort, and subagent router for Claude Code grounded in ${csvSummary.total_rows} verified multi-source benchmark rows (${csvSummary.sources_in_csv} CSV / ${csvSummary.sources_registered} registered sources, ${csvSummary.non_vendor_pct}% non-vendor). Embeds the Opus-vs-Fable provability axis, single-loop-first selective orchestration, 12 task classes, 5 multi-phase playbooks, and ${EXPECTED_PROFILES.length} billing profiles (${EXPECTED_PROFILES.map((p) => `\`${p}\``).join(", ")}${sameTableNote(inputs) ? "; " + sameTableNote(inputs) : ""}).`,
     "",
     "## 7 Specialized CamelCase Subagents (`agents/`)",
     "",
@@ -3047,7 +3105,7 @@ function buildPluginReadme(inputs, csvSummary) {
   lines.push(
     `- **Requirements:** Claude Code **${inputs.models.fable.min_cc_version}+** recommended (for ${inputs.models.fable.label}, \`Agent.effort\`, and \`autoCompactWindow\`; **${inputs.models.haiku.min_cc_version}+** minimum on Pro without Fable) and **Node 18+** as \`node\`.`
   );
-  lines.push("- **Env vars:** `MODEL_ROUTER_PROFILE=max|api|pro|lean` (default `max`), `MODEL_ROUTER_GUARD=0` (disables `PreToolUse` spawn guard), `MODEL_ROUTER_KEYWORD_HINTS=1|0` (toggles visible upward keyword hints).");
+  lines.push("- **Env vars:** `MODEL_ROUTER_PROFILE=" + EXPECTED_PROFILES.join("|") + "` (default `max`), `MODEL_ROUTER_GUARD=0` (disables `PreToolUse` spawn guard), `MODEL_ROUTER_KEYWORD_HINTS=1|0` (toggles visible upward keyword hints).");
   lines.push("- Full documentation, standalone `claude.ai` ZIP packager (`tools/package-skill.js`), and evidence ledger live in the [repository README](../../README.md).");
   lines.push("");
   return lines.join("\n");
@@ -3235,7 +3293,7 @@ function buildLaddersMd(inputs, csvSummary, bySourceBench, sourceRegistry) {
   lines.push("");
   lines.push(`**Excluded coding efforts (\`${inputs.excluded_coding_efforts.join(", ")}\`):** ${inputs.excluded_coding_efforts_why}`);
   lines.push("");
-  lines.push("## Task Classes (12 Classes × 4 Profiles)");
+  lines.push(`## Task Classes (12 Classes × ${EXPECTED_PROFILES.length} Profiles)`);
   lines.push("");
 
   const currentClaudeRe = /^(Haiku 5\.5|Sonnet 5\.5|Opus 5\.5|Fable 5\.2)\b/;
@@ -3356,7 +3414,7 @@ function buildLaddersMd(inputs, csvSummary, bySourceBench, sourceRegistry) {
   const dig = inputs.agents.digester;
   lines.push("");
   lines.push(
-    `*(Legacy Haiku low-effort exploration agent retired in v${inputs.version}; replaced by \`locator\` for <=${hThreshK}K exact retrieval and \`digester\` on ${pairLabel(inputs, [dig.model, dig.effort])} for >1-context codebase comprehension.)*`
+    `*(Legacy Haiku low-effort exploration agent retired in v1.0.0; replaced by \`locator\` for <=${hThreshK}K exact retrieval and \`digester\` on ${pairLabel(inputs, [dig.model, dig.effort])} for >1-context codebase comprehension.)*`
   );
   lines.push("");
   return lines.join("\n");
@@ -3369,7 +3427,7 @@ function buildReadmeTableBlock(inputs, csvSummary) {
   const lines = [
     "## The table",
     "",
-    "Each class defines a **Start (Max)**, a **Checked Start** (when a fast deterministic test/check exists), an escalation **Climb**, and profile starts for **`api`** (direct API cache-read parity), **`pro`** (no Fable allowance), and **`lean`** (Fable conservation with confirmation).",
+    `Each class defines a **Start (Max)**, a **Checked Start** (when a fast deterministic test/check exists), an escalation **Climb**, and profile starts for **\`api\`** (direct API cache-read parity), **\`pro\`** (no Fable allowance), and **\`lean\`** (Fable conservation with confirmation).${sameTableNote(inputs) ? ` ${sameTableNote(inputs)}.` : ""}`,
     "",
     "| Class | Temperament | Start (Max) | Checked Start | Climb To (Max) | API / Pro / Lean Starts | Delegate / Playbook |",
     "| --- | --- | --- | --- | --- | --- | --- |",
@@ -3627,7 +3685,7 @@ function runGeneratedChecks(inputs, policyObj, outputs, csvSummary) {
 
   // 7. Policy.json integrity (including CSV provenance digest & canonical risky safety floor)
   check(policyObj.schema_version === 3, "policy.json schema_version must be 3");
-  check(policyObj.version === "1.1.0", 'policy.json version must be "1.1.0"');
+  check(policyObj.version === "1.2.0", 'policy.json version must be "1.2.0"');
   check(policyObj.default_profile === "max", 'policy.json default_profile must be "max"');
   check(policyObj.classes.debug.delegate === null && policyObj.classes.debug.verify_delegate === "runner", "policy.json debug delegate/verify_delegate mismatch");
   check(Object.keys(policyObj.trust_weights || {}).length === 5, "policy.json missing 5 trust_weights");

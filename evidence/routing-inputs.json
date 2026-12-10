@@ -1,6 +1,6 @@
 {
   "schema_version": 3,
-  "version": "1.1.0",
+  "version": "1.2.0",
   "default_profile": "max",
   "trust_weights": {
     "independent": 1.0,
@@ -489,6 +489,19 @@
       "fable_confirm_required": true,
       "frontier_file": "evidence/frontier-fable-weight-2.md",
       "about": "Budget-conscious conservation profile (fable_weight=6.0; sensitivity reference in frontier-fable-weight-2.md at 2.0x lower bound). Disables automatic Fable spawning (asks/confirms before invoking Fable), starts architecture on Opus high, and starts unsure on Sonnet high."
+    },
+    "ultra": {
+      "models": ["haiku", "sonnet", "opus", "fable"],
+      "fable_weight": 4.0,
+      "auto_spawn_fable": true,
+      "fable_confirm_required": false,
+      "frontier_file": "evidence/frontier.md",
+      "same_tables_as": "max",
+      "evidence": [
+        "anthropic-ultra-plan: The Max 20x plan is now called the Ultra plan; 10 times the Pro plan's usage every week; no five-hour limit for verified accounts; a separate weekly limit for Fable",
+        "anthropic-pricing-plans: Max and Ultra both allow up to 50% of the weekly usage limit on Fable models"
+      ],
+      "about": "Claude Ultra ($200/mo, formerly Max 20x) subscription. This is max under its own name: same fable_weight=4.0, ladders and playbooks. Anthropic's pages, fetched 2026-12-09, give Ultra 10x Pro weekly usage and no five-hour limit for verified accounts, but the same Fable share as Max (up to 50% of the weekly limit) and no measurable basis for weighting Fable differently."
     }
   },
   "class_order": [
@@ -515,19 +528,22 @@
         "max": ["haiku", "medium"],
         "api": ["haiku", "medium"],
         "pro": ["haiku", "medium"],
-        "lean": ["haiku", "medium"]
+        "lean": ["haiku", "medium"],
+        "ultra": ["haiku", "medium"]
       },
       "checked_start": {
         "max": ["haiku", "low"],
         "api": ["haiku", "low"],
         "pro": ["haiku", "low"],
-        "lean": ["haiku", "low"]
+        "lean": ["haiku", "low"],
+        "ultra": ["haiku", "low"]
       },
       "ladder": {
         "max": [["haiku", "medium"], ["haiku", "high"], ["sonnet", "medium"]],
         "api": [["haiku", "medium"], ["haiku", "high"], ["sonnet", "medium"]],
         "pro": [["haiku", "medium"], ["haiku", "high"], ["sonnet", "medium"]],
-        "lean": [["haiku", "medium"], ["haiku", "high"], ["sonnet", "medium"]]
+        "lean": [["haiku", "medium"], ["haiku", "high"], ["sonnet", "medium"]],
+        "ultra": [["haiku", "medium"], ["haiku", "high"], ["sonnet", "medium"]]
       },
       "delegate": null,
       "pipeline": null,
@@ -552,19 +568,22 @@
         "max": ["haiku", "medium"],
         "api": ["haiku", "medium"],
         "pro": ["haiku", "medium"],
-        "lean": ["haiku", "medium"]
+        "lean": ["haiku", "medium"],
+        "ultra": ["haiku", "medium"]
       },
       "checked_start": {
         "max": ["haiku", "medium"],
         "api": ["haiku", "medium"],
         "pro": ["haiku", "medium"],
-        "lean": ["haiku", "medium"]
+        "lean": ["haiku", "medium"],
+        "ultra": ["haiku", "medium"]
       },
       "ladder": {
         "max": [["haiku", "medium"], ["haiku", "high"], ["sonnet", "high"]],
         "api": [["haiku", "medium"], ["haiku", "high"], ["sonnet", "high"]],
         "pro": [["haiku", "medium"], ["haiku", "high"], ["sonnet", "high"]],
-        "lean": [["haiku", "medium"], ["haiku", "high"], ["sonnet", "high"]]
+        "lean": [["haiku", "medium"], ["haiku", "high"], ["sonnet", "high"]],
+        "ultra": [["haiku", "medium"], ["haiku", "high"], ["sonnet", "high"]]
       },
       "delegate": "locator",
       "pipeline": null,
@@ -588,19 +607,22 @@
         "max": ["sonnet", "medium"],
         "api": ["sonnet", "medium"],
         "pro": ["sonnet", "medium"],
-        "lean": ["sonnet", "medium"]
+        "lean": ["sonnet", "medium"],
+        "ultra": ["sonnet", "medium"]
       },
       "checked_start": {
         "max": ["sonnet", "medium"],
         "api": ["sonnet", "medium"],
         "pro": ["sonnet", "medium"],
-        "lean": ["sonnet", "medium"]
+        "lean": ["sonnet", "medium"],
+        "ultra": ["sonnet", "medium"]
       },
       "ladder": {
         "max": [["sonnet", "medium"], ["opus", "medium"], ["opus", "high"], ["fable", "medium"]],
         "api": [["sonnet", "medium"], ["opus", "medium"], ["opus", "high"], ["fable", "medium"]],
         "pro": [["sonnet", "medium"], ["opus", "medium"], ["opus", "high"]],
-        "lean": [["sonnet", "medium"], ["opus", "medium"], ["opus", "high"]]
+        "lean": [["sonnet", "medium"], ["opus", "medium"], ["opus", "high"]],
+        "ultra": [["sonnet", "medium"], ["opus", "medium"], ["opus", "high"], ["fable", "medium"]]
       },
       "delegate": null,
       "pipeline": null,
@@ -625,19 +647,22 @@
         "max": ["sonnet", "high"],
         "api": ["sonnet", "high"],
         "pro": ["sonnet", "high"],
-        "lean": ["sonnet", "high"]
+        "lean": ["sonnet", "high"],
+        "ultra": ["sonnet", "high"]
       },
       "checked_start": {
         "max": ["sonnet", "medium"],
         "api": ["sonnet", "medium"],
         "pro": ["sonnet", "medium"],
-        "lean": ["sonnet", "medium"]
+        "lean": ["sonnet", "medium"],
+        "ultra": ["sonnet", "medium"]
       },
       "ladder": {
         "max": [["sonnet", "high"], ["opus", "medium"], ["opus", "high"]],
         "api": [["sonnet", "high"], ["opus", "medium"], ["opus", "high"]],
         "pro": [["sonnet", "high"], ["opus", "medium"], ["opus", "high"]],
-        "lean": [["sonnet", "high"], ["opus", "medium"], ["opus", "high"]]
+        "lean": [["sonnet", "high"], ["opus", "medium"], ["opus", "high"]],
+        "ultra": [["sonnet", "high"], ["opus", "medium"], ["opus", "high"]]
       },
       "delegate": "builder",
       "pipeline": "scoped_build",
@@ -664,19 +689,22 @@
         "max": ["opus", "high"],
         "api": ["opus", "medium"],
         "pro": ["opus", "high"],
-        "lean": ["opus", "medium"]
+        "lean": ["opus", "medium"],
+        "ultra": ["opus", "high"]
       },
       "checked_start": {
         "max": ["opus", "medium"],
         "api": ["opus", "medium"],
         "pro": ["opus", "medium"],
-        "lean": ["opus", "medium"]
+        "lean": ["opus", "medium"],
+        "ultra": ["opus", "medium"]
       },
       "ladder": {
         "max": [["opus", "high"], ["opus", "xhigh"], ["fable", "high"]],
         "api": [["opus", "medium"], ["opus", "high"], ["fable", "medium"], ["fable", "high"]],
         "pro": [["opus", "high"], ["opus", "xhigh"]],
-        "lean": [["opus", "medium"], ["opus", "high"], ["opus", "xhigh"], ["fable", "high"]]
+        "lean": [["opus", "medium"], ["opus", "high"], ["opus", "xhigh"], ["fable", "high"]],
+        "ultra": [["opus", "high"], ["opus", "xhigh"], ["fable", "high"]]
       },
       "delegate": "implementer",
       "pipeline": "spec_then_build",
@@ -705,19 +733,22 @@
         "max": ["opus", "high"],
         "api": ["opus", "medium"],
         "pro": ["opus", "high"],
-        "lean": ["opus", "medium"]
+        "lean": ["opus", "medium"],
+        "ultra": ["opus", "high"]
       },
       "checked_start": {
         "max": ["opus", "medium"],
         "api": ["opus", "medium"],
         "pro": ["opus", "medium"],
-        "lean": ["opus", "medium"]
+        "lean": ["opus", "medium"],
+        "ultra": ["opus", "medium"]
       },
       "ladder": {
         "max": [["opus", "high"], ["opus", "xhigh"], ["fable", "high"]],
         "api": [["opus", "medium"], ["opus", "high"], ["fable", "medium"], ["fable", "high"]],
         "pro": [["opus", "high"], ["opus", "xhigh"]],
-        "lean": [["opus", "medium"], ["opus", "high"], ["opus", "xhigh"]]
+        "lean": [["opus", "medium"], ["opus", "high"], ["opus", "xhigh"]],
+        "ultra": [["opus", "high"], ["opus", "xhigh"], ["fable", "high"]]
       },
       "delegate": "digester",
       "pipeline": "multi_window_digest",
@@ -742,19 +773,22 @@
         "max": ["opus", "high"],
         "api": ["fable", "low"],
         "pro": ["opus", "high"],
-        "lean": ["opus", "high"]
+        "lean": ["opus", "high"],
+        "ultra": ["opus", "high"]
       },
       "checked_start": {
         "max": ["opus", "medium"],
         "api": ["opus", "medium"],
         "pro": ["opus", "medium"],
-        "lean": ["opus", "medium"]
+        "lean": ["opus", "medium"],
+        "ultra": ["opus", "medium"]
       },
       "ladder": {
         "max": [["opus", "high"], ["opus", "xhigh"], ["fable", "high"], ["fable", "xhigh"]],
         "api": [["fable", "low"], ["fable", "medium"], ["fable", "high"], ["fable", "xhigh"]],
         "pro": [["opus", "high"], ["opus", "xhigh"]],
-        "lean": [["opus", "high"], ["opus", "xhigh"], ["fable", "high"]]
+        "lean": [["opus", "high"], ["opus", "xhigh"], ["fable", "high"]],
+        "ultra": [["opus", "high"], ["opus", "xhigh"], ["fable", "high"], ["fable", "xhigh"]]
       },
       "delegate": null,
       "verify_delegate": "runner",
@@ -783,19 +817,22 @@
         "max": ["opus", "high"],
         "api": ["fable", "low"],
         "pro": ["opus", "high"],
-        "lean": ["opus", "high"]
+        "lean": ["opus", "high"],
+        "ultra": ["opus", "high"]
       },
       "checked_start": {
         "max": ["opus", "medium"],
         "api": ["opus", "medium"],
         "pro": ["opus", "medium"],
-        "lean": ["opus", "medium"]
+        "lean": ["opus", "medium"],
+        "ultra": ["opus", "medium"]
       },
       "ladder": {
         "max": [["opus", "high"], ["fable", "medium"], ["fable", "high"], ["fable", "xhigh"]],
         "api": [["fable", "low"], ["fable", "medium"], ["fable", "high"], ["fable", "xhigh"]],
         "pro": [["opus", "high"], ["opus", "xhigh"]],
-        "lean": [["opus", "high"], ["opus", "xhigh"], ["fable", "medium"], ["fable", "high"]]
+        "lean": [["opus", "high"], ["opus", "xhigh"], ["fable", "medium"], ["fable", "high"]],
+        "ultra": [["opus", "high"], ["fable", "medium"], ["fable", "high"], ["fable", "xhigh"]]
       },
       "delegate": null,
       "pipeline": null,
@@ -824,19 +861,22 @@
         "max": ["fable", "medium"],
         "api": ["fable", "medium"],
         "pro": ["opus", "high"],
-        "lean": ["opus", "high"]
+        "lean": ["opus", "high"],
+        "ultra": ["fable", "medium"]
       },
       "checked_start": {
         "max": ["fable", "medium"],
         "api": ["fable", "medium"],
         "pro": ["opus", "high"],
-        "lean": ["opus", "high"]
+        "lean": ["opus", "high"],
+        "ultra": ["fable", "medium"]
       },
       "ladder": {
         "max": [["fable", "medium"], ["fable", "high"], ["fable", "xhigh"]],
         "api": [["fable", "medium"], ["fable", "high"], ["fable", "xhigh"]],
         "pro": [["opus", "high"], ["opus", "xhigh"]],
-        "lean": [["opus", "high"], ["fable", "medium"], ["fable", "high"]]
+        "lean": [["opus", "high"], ["fable", "medium"], ["fable", "high"]],
+        "ultra": [["fable", "medium"], ["fable", "high"], ["fable", "xhigh"]]
       },
       "delegate": "architect",
       "pipeline": "spec_then_build",
@@ -865,19 +905,22 @@
         "max": ["opus", "high"],
         "api": ["opus", "high"],
         "pro": ["opus", "high"],
-        "lean": ["opus", "high"]
+        "lean": ["opus", "high"],
+        "ultra": ["opus", "high"]
       },
       "checked_start": {
         "max": ["opus", "high"],
         "api": ["opus", "high"],
         "pro": ["opus", "high"],
-        "lean": ["opus", "high"]
+        "lean": ["opus", "high"],
+        "ultra": ["opus", "high"]
       },
       "ladder": {
         "max": [["opus", "high"], ["opus", "xhigh"]],
         "api": [["opus", "high"], ["opus", "xhigh"]],
         "pro": [["opus", "high"], ["opus", "xhigh"]],
-        "lean": [["opus", "high"], ["opus", "xhigh"]]
+        "lean": [["opus", "high"], ["opus", "xhigh"]],
+        "ultra": [["opus", "high"], ["opus", "xhigh"]]
       },
       "delegate": "reviewer",
       "pipeline": null,
@@ -903,19 +946,22 @@
         "max": ["opus", "high"],
         "api": ["opus", "high"],
         "pro": ["opus", "high"],
-        "lean": ["opus", "high"]
+        "lean": ["opus", "high"],
+        "ultra": ["opus", "high"]
       },
       "checked_start": {
         "max": ["opus", "high"],
         "api": ["opus", "high"],
         "pro": ["opus", "high"],
-        "lean": ["opus", "high"]
+        "lean": ["opus", "high"],
+        "ultra": ["opus", "high"]
       },
       "ladder": {
         "max": [["opus", "high"], ["opus", "xhigh"], ["fable", "medium"], ["fable", "high"]],
         "api": [["opus", "high"], ["fable", "medium"], ["fable", "high"]],
         "pro": [["opus", "high"], ["opus", "xhigh"]],
-        "lean": [["opus", "high"], ["opus", "xhigh"], ["fable", "medium"]]
+        "lean": [["opus", "high"], ["opus", "xhigh"], ["fable", "medium"]],
+        "ultra": [["opus", "high"], ["opus", "xhigh"], ["fable", "medium"], ["fable", "high"]]
       },
       "delegate": "reviewer",
       "pipeline": null,
@@ -942,19 +988,22 @@
         "max": ["opus", "medium"],
         "api": ["opus", "medium"],
         "pro": ["opus", "medium"],
-        "lean": ["sonnet", "high"]
+        "lean": ["sonnet", "high"],
+        "ultra": ["opus", "medium"]
       },
       "checked_start": {
         "max": ["opus", "medium"],
         "api": ["opus", "medium"],
         "pro": ["opus", "medium"],
-        "lean": ["sonnet", "high"]
+        "lean": ["sonnet", "high"],
+        "ultra": ["opus", "medium"]
       },
       "ladder": {
         "max": [["opus", "medium"], ["opus", "high"], ["fable", "medium"]],
         "api": [["opus", "medium"], ["opus", "high"], ["fable", "medium"]],
         "pro": [["opus", "medium"], ["opus", "high"]],
-        "lean": [["sonnet", "high"], ["opus", "medium"], ["opus", "high"]]
+        "lean": [["sonnet", "high"], ["opus", "medium"], ["opus", "high"]],
+        "ultra": [["opus", "medium"], ["opus", "high"], ["fable", "medium"]]
       },
       "delegate": null,
       "pipeline": null,
@@ -982,8 +1031,8 @@
         {
           "phase": "spec",
           "agent": "architect",
-          "model_by_profile": { "max": "fable", "api": "fable", "pro": "opus", "lean": "opus" },
-          "effort_by_profile": { "max": "medium", "api": "medium", "pro": "high", "lean": "high" },
+          "model_by_profile": { "max": "fable", "api": "fable", "pro": "opus", "lean": "opus", "ultra": "fable" },
+          "effort_by_profile": { "max": "medium", "api": "medium", "pro": "high", "lean": "high", "ultra": "medium" },
           "confirm_on_profiles": [],
           "confirm_on_fable_escalation": ["lean"],
           "prompt_guidance": "Use Anthropic's ownership framing ('You are the owner and long-term maintainer of this architecture'); emit a crisp, self-contained written specification with explicit verification criteria; track context budget.",
@@ -992,23 +1041,23 @@
         {
           "phase": "build",
           "agent": "implementer",
-          "model_by_profile": { "max": "opus", "api": "opus", "pro": "opus", "lean": "opus" },
-          "effort_by_profile": { "max": "high", "api": "medium", "pro": "high", "lean": "medium" },
+          "model_by_profile": { "max": "opus", "api": "opus", "pro": "opus", "lean": "opus", "ultra": "opus" },
+          "effort_by_profile": { "max": "high", "api": "medium", "pro": "high", "lean": "medium", "ultra": "high" },
           "output": "Implemented code & tests strictly fulfilling the written spec"
         },
         {
           "phase": "verify",
           "agent": "runner",
-          "model_by_profile": { "max": "haiku", "api": "haiku", "pro": "haiku", "lean": "haiku" },
-          "effort_by_profile": { "max": "medium", "api": "medium", "pro": "medium", "lean": "medium" },
+          "model_by_profile": { "max": "haiku", "api": "haiku", "pro": "haiku", "lean": "haiku", "ultra": "haiku" },
+          "effort_by_profile": { "max": "medium", "api": "medium", "pro": "medium", "lean": "medium", "ultra": "medium" },
           "output": "Verbatim test, build, and lint results (<=100K context)"
         },
         {
           "phase": "audit",
           "agent": "reviewer",
           "optional": true,
-          "model_by_profile": { "max": "opus", "api": "opus", "pro": "opus", "lean": "opus" },
-          "effort_by_profile": { "max": "high", "api": "high", "pro": "high", "lean": "high" },
+          "model_by_profile": { "max": "opus", "api": "opus", "pro": "opus", "lean": "opus", "ultra": "opus" },
+          "effort_by_profile": { "max": "high", "api": "high", "pro": "high", "lean": "high", "ultra": "high" },
           "max_rounds": 3,
           "output": "Fresh-context review findings capped at 3 rounds before human/Fable escalation"
         }
@@ -1028,23 +1077,23 @@
         {
           "phase": "diagnose",
           "agent": "architect",
-          "model_by_profile": { "max": "fable", "api": "fable", "pro": "opus", "lean": "fable" },
-          "effort_by_profile": { "max": "medium", "api": "medium", "pro": "xhigh", "lean": "medium" },
+          "model_by_profile": { "max": "fable", "api": "fable", "pro": "opus", "lean": "fable", "ultra": "fable" },
+          "effort_by_profile": { "max": "medium", "api": "medium", "pro": "xhigh", "lean": "medium", "ultra": "medium" },
           "confirm_on_profiles": ["lean"],
           "output": "Root-cause diagnosis, structural blind spots missed by prior attempts, and concrete minimal fix plan"
         },
         {
           "phase": "fix",
           "agent": "implementer",
-          "model_by_profile": { "max": "opus", "api": "opus", "pro": "opus", "lean": "opus" },
-          "effort_by_profile": { "max": "high", "api": "high", "pro": "high", "lean": "high" },
+          "model_by_profile": { "max": "opus", "api": "opus", "pro": "opus", "lean": "opus", "ultra": "opus" },
+          "effort_by_profile": { "max": "high", "api": "high", "pro": "high", "lean": "high", "ultra": "high" },
           "output": "Targeted fix + regression test implementing Fable's diagnosis"
         },
         {
           "phase": "verify",
           "agent": "runner",
-          "model_by_profile": { "max": "haiku", "api": "haiku", "pro": "haiku", "lean": "haiku" },
-          "effort_by_profile": { "max": "medium", "api": "medium", "pro": "medium", "lean": "medium" },
+          "model_by_profile": { "max": "haiku", "api": "haiku", "pro": "haiku", "lean": "haiku", "ultra": "haiku" },
+          "effort_by_profile": { "max": "medium", "api": "medium", "pro": "medium", "lean": "medium", "ultra": "medium" },
           "output": "Verbatim repro and regression test pass confirmation"
         }
       ],
@@ -1062,16 +1111,16 @@
           "phase": "shard_digest",
           "agent": "digester",
           "parallel": true,
-          "model_by_profile": { "max": "sonnet", "api": "sonnet", "pro": "sonnet", "lean": "sonnet" },
-          "effort_by_profile": { "max": "high", "api": "high", "pro": "high", "lean": "high" },
+          "model_by_profile": { "max": "sonnet", "api": "sonnet", "pro": "sonnet", "lean": "sonnet", "ultra": "sonnet" },
+          "effort_by_profile": { "max": "high", "api": "high", "pro": "high", "lean": "high", "ultra": "high" },
           "output": "Per-shard structured findings with file:line citations (NEVER Haiku!)"
         },
         {
           "phase": "synthesize",
           "agent": null,
           "runs_in_main_session": true,
-          "model_by_profile": { "max": "opus", "api": "opus", "pro": "opus", "lean": "opus" },
-          "effort_by_profile": { "max": "high", "api": "high", "pro": "high", "lean": "high" },
+          "model_by_profile": { "max": "opus", "api": "opus", "pro": "opus", "lean": "opus", "ultra": "opus" },
+          "effort_by_profile": { "max": "high", "api": "high", "pro": "high", "lean": "high", "ultra": "high" },
           "output": "Cross-shard synthesis, invariant verification, and final report"
         }
       ],
@@ -1090,22 +1139,22 @@
           "phase": "locate",
           "agent": "locator",
           "optional": true,
-          "model_by_profile": { "max": "haiku", "api": "haiku", "pro": "haiku", "lean": "haiku" },
-          "effort_by_profile": { "max": "medium", "api": "medium", "pro": "medium", "lean": "medium" },
+          "model_by_profile": { "max": "haiku", "api": "haiku", "pro": "haiku", "lean": "haiku", "ultra": "haiku" },
+          "effort_by_profile": { "max": "medium", "api": "medium", "pro": "medium", "lean": "medium", "ultra": "medium" },
           "output": "Exact file paths and line numbers only (<=100K ctx)"
         },
         {
           "phase": "edit",
           "agent": "builder",
-          "model_by_profile": { "max": "sonnet", "api": "sonnet", "pro": "sonnet", "lean": "sonnet" },
-          "effort_by_profile": { "max": "high", "api": "high", "pro": "high", "lean": "high" },
+          "model_by_profile": { "max": "sonnet", "api": "sonnet", "pro": "sonnet", "lean": "sonnet", "ultra": "sonnet" },
+          "effort_by_profile": { "max": "high", "api": "high", "pro": "high", "lean": "high", "ultra": "high" },
           "output": "Scoped code change adhering strictly to brief"
         },
         {
           "phase": "verify",
           "agent": "runner",
-          "model_by_profile": { "max": "haiku", "api": "haiku", "pro": "haiku", "lean": "haiku" },
-          "effort_by_profile": { "max": "medium", "api": "medium", "pro": "medium", "lean": "medium" },
+          "model_by_profile": { "max": "haiku", "api": "haiku", "pro": "haiku", "lean": "haiku", "ultra": "haiku" },
+          "effort_by_profile": { "max": "medium", "api": "medium", "pro": "medium", "lean": "medium", "ultra": "medium" },
           "output": "Verbatim test pass/fail output; escalate to implementer after 2 failures"
         }
       ],
@@ -1125,23 +1174,23 @@
           "phase": "pass1_attempt",
           "agent": "implementer",
           "escalation_pass1": true,
-          "model_by_profile": { "max": "opus", "api": "opus", "pro": "opus", "lean": "opus" },
-          "effort_by_profile": { "max": "low", "api": "low", "pro": "low", "lean": "low" },
+          "model_by_profile": { "max": "opus", "api": "opus", "pro": "opus", "lean": "opus", "ultra": "opus" },
+          "effort_by_profile": { "max": "low", "api": "low", "pro": "low", "lean": "low", "ultra": "low" },
           "output": "Fast initial candidate patch"
         },
         {
           "phase": "deterministic_check",
           "agent": "runner",
-          "model_by_profile": { "max": "haiku", "api": "haiku", "pro": "haiku", "lean": "haiku" },
-          "effort_by_profile": { "max": "medium", "api": "medium", "pro": "medium", "lean": "medium" },
+          "model_by_profile": { "max": "haiku", "api": "haiku", "pro": "haiku", "lean": "haiku", "ultra": "haiku" },
+          "effort_by_profile": { "max": "medium", "api": "medium", "pro": "medium", "lean": "medium", "ultra": "medium" },
           "output": "Exact pass/fail test oracle verdict"
         },
         {
           "phase": "escalate_failures",
           "agent": "implementer",
           "conditional": "only_on_check_failure",
-          "model_by_profile": { "max": "opus", "api": "opus", "pro": "opus", "lean": "opus" },
-          "effort_by_profile": { "max": "high", "api": "high", "pro": "high", "lean": "high" },
+          "model_by_profile": { "max": "opus", "api": "opus", "pro": "opus", "lean": "opus", "ultra": "opus" },
+          "effort_by_profile": { "max": "high", "api": "high", "pro": "high", "lean": "high", "ultra": "high" },
           "output": "High-effort resolution of failing tasks (~97% SWE-bench Pro @ $0.17 vs fixed high 95.3% @ $0.29)"
         }
       ],

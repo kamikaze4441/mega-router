@@ -1,6 +1,6 @@
 {
   "name": "model-router",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Evidence-driven, phase-aware Claude model, effort, and subagent router with an Opus-vs-Fable provability rule, 12 task classes, 5 multi-phase playbooks, 7 specialized subagents, auto-invocable + /route skills, and active PreToolUse guards.",
   "license": "MIT",
   "author": {

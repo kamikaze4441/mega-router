@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-/* model-router v1.1.0 hook suite: node bench/hooks/test_hooks.js [-v]
+/* model-router v1.2.0 hook suite: node bench/hooks/test_hooks.js [-v]
 
-Runs router.js the way Claude Code does (stdin JSON, one subprocess per call) and checks the v1.1.0 contract:
+Runs router.js the way Claude Code does (stdin JSON, one subprocess per call) and checks the v1.2.0 contract:
   - the routing card (per profile, orchestrator roles, context caps, fork wording),
   - session state and announcements (including the turn-2 default-effort fix),
   - the solo/orchestrate keywords and the risk tripwire with its pause-guard,
@@ -376,7 +376,21 @@ const cases = {
     assert.strictEqual(hook(PROMPT("x1", "x".repeat(200000) + " rotate the prod password")).hookSpecificOutput.hookEventName, "UserPromptSubmit");
   },
   unknown_profile_falls_back_to_default() {
-    assert.match(run(["--card", "--profile", "ultra"], ""), /max plan/);
+    assert.match(run(["--card", "--profile", "platinum"], ""), /max plan/);
+  },
+  ultra_profile_is_selected_and_named_in_session_line() {
+    assert.ok(Object.keys(policy.profiles).includes("ultra"), "policy.profiles must list ultra");
+    const v = policy.version.replace(/\./g, "\\.");
+    assert.match(run(["--card", "--profile", "ultra"], ""), new RegExp(`plugin v${v}, ultra plan`));
+    // MODEL_ROUTER_PROFILE=ultra picks the profile and the session-start line names it.
+    const e = hook(START("ultra-env", "claude-opus-5-5"), { MODEL_ROUTER_PROFILE: "ultra" });
+    assert.match(e.systemMessage, new RegExp(`model-router ${v} on \\(ultra plan\\)`));
+    assert.match(ctx(e), /ultra plan/);
+    assert.strictEqual(state("ultra-env").profile, "ultra");
+    // The plugin's own --profile option does the same.
+    const f = hook(START("ultra-flag", "claude-opus-5-5"), {}, ["--hook", "SessionStart", "--profile", "ultra"]);
+    assert.match(f.systemMessage, new RegExp(`model-router ${v} on \\(ultra plan\\)`));
+    assert.strictEqual(state("ultra-flag").profile, "ultra");
   },
   router_stays_within_40kb() {
     const size = fs.statSync(ROUTER).size;

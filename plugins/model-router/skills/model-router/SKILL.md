@@ -4,7 +4,7 @@ description: "Routes tasks to optimal Claude model, effort, and non-fork subagen
 when_to_use: "Use at task start, on foundational architecture/spec-then-build, stuck loops, multi-file digestion, risky changes, orchestrate/solo prompts, or when choosing model/effort/subagents."
 ---
 
-# model-router (Claude Code Plugin v1.1.0)
+# model-router (Claude Code Plugin v1.2.0)
 
 Route every task to the right `(model, effort, subagent)`. You classify the task from the table below; the hooks only track the session model, flag risky prompts, and enforce the spawn table.
 

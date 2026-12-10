@@ -597,24 +597,24 @@ registerTest({
   id: "T2-F13-01",
   tier: 2,
   features: ["F13", "F9"],
-  title: "Version lock: plugin.json, marketplace.json, routing-inputs.json, and policy.json all agree on 1.1.0",
+  title: "Version lock: plugin.json, marketplace.json, routing-inputs.json, and policy.json all agree on 1.2.0",
   fn() {
     const pj = readRepoJson("plugins/model-router/.claude-plugin/plugin.json");
     const mkt = readRepoJson(".claude-plugin/marketplace.json");
     const inputs = readRepoJson("evidence/routing-inputs.json");
     const policy = readRepoJson("plugins/model-router/scripts/policy.json");
 
-    assertEqual(pj.version, "1.1.0", "plugin.json version");
-    assertEqual(inputs.version, "1.1.0", "routing-inputs.json version");
-    assertEqual(policy.version, "1.1.0", "policy.json version");
+    assertEqual(pj.version, "1.2.0", "plugin.json version");
+    assertEqual(inputs.version, "1.2.0", "routing-inputs.json version");
+    assertEqual(policy.version, "1.2.0", "policy.json version");
     if (policy.plugin_version !== undefined) {
-      assertEqual(policy.plugin_version, "1.1.0", "policy.json plugin_version");
+      assertEqual(policy.plugin_version, "1.2.0", "policy.json plugin_version");
     }
 
     const mktVersions = getMarketplaceVersions(mkt);
     assertGte(mktVersions.length, 1, "marketplace.json must include version");
     for (const v of mktVersions) {
-      assertEqual(v.value, "1.1.0", `marketplace.json ${v.path} diverged from 1.1.0`);
+      assertEqual(v.value, "1.2.0", `marketplace.json ${v.path} diverged from 1.2.0`);
     }
   },
 });

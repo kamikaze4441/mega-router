@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 "use strict";
-// mega-router v1.1.0 — Evidence Validator & Deterministic Pareto Frontier Engine
+// mega-router v1.2.0 — Evidence Validator & Deterministic Pareto Frontier Engine
 // NEVER overwrites evidence/points.csv.
 // Reads and cross-validates:
 //   - evidence/sources.md          (3-partition citation ledger + Section 4 unscored ledger)
@@ -610,7 +610,7 @@ function validateRoutingInputs(inputs, sourceRegistry) {
   if (!inputs || typeof inputs !== "object") return errors;
 
   check(inputs.schema_version === 3, `schema_version must be 3 (got ${inputs.schema_version})`);
-  check(inputs.version === "1.1.0", `version must be "1.1.0" (got ${inputs.version})`);
+  check(inputs.version === "1.2.0", `version must be "1.2.0" (got ${inputs.version})`);
   check(inputs.default_profile === "max", `default_profile must be "max" (got ${inputs.default_profile})`);
 
   // Trust weights check (exact 5 provenance grades, finite in (0, 1], monotonic hierarchy)
@@ -815,13 +815,13 @@ function validateRoutingInputs(inputs, sourceRegistry) {
   const VALID_CODING_EFFORTS = new Set(["low", "medium", "high", "xhigh"]);
 
   // Profiles check
-  const reqProfiles = ["max", "api", "pro", "lean"];
+  const reqProfiles = ["max", "api", "pro", "lean", "ultra"];
   check(inputs.profiles && typeof inputs.profiles === "object", "missing profiles object");
   if (inputs.profiles) {
     const pKeys = Object.keys(inputs.profiles);
     check(
-      pKeys.length === 4 && reqProfiles.every((p) => inputs.profiles[p]),
-      `profiles must contain exact 4 keys: ${reqProfiles.join(", ")}`
+      pKeys.length === reqProfiles.length && reqProfiles.every((p) => inputs.profiles[p]),
+      `profiles must contain exact ${reqProfiles.length} keys: ${reqProfiles.join(", ")}`
     );
     for (const p of reqProfiles) {
       const pf = inputs.profiles[p];
@@ -854,6 +854,20 @@ function validateRoutingInputs(inputs, sourceRegistry) {
         "profiles.lean.fable_weight must be >= profiles.max.fable_weight"
       );
       check(inputs.profiles.lean.auto_spawn_fable === false, "profiles.lean.auto_spawn_fable must be false");
+    }
+    for (const p of reqProfiles) {
+      const pf = inputs.profiles[p];
+      if (!pf) continue;
+      if (pf.same_tables_as !== undefined) {
+        check(
+          reqProfiles.includes(pf.same_tables_as) && pf.same_tables_as !== p,
+          `profiles.${p}.same_tables_as must name another profile (got "${pf.same_tables_as}")`
+        );
+      }
+      for (const cit of pf.evidence || []) {
+        const prefix = String(cit).split(":")[0].trim();
+        check(sourceRegistry.has(prefix), `profiles.${p}.evidence cites unregistered source "${prefix}"`);
+      }
     }
   }
 

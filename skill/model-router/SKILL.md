@@ -4,14 +4,14 @@ description: "Routes tasks to the best Claude model, effort level, and subagents
 license: MIT
 compatibility: "Claude Code, claude.ai, Claude Desktop, Skills API"
 metadata:
-  version: "1.1.0"
+  version: "1.2.0"
   schema: "3"
   author: "kamikaze4441"
 ---
 
-# model-router (v1.1.0)
+# model-router (v1.2.0)
 
-Evidence-driven, phase-aware Claude model, effort, and subagent router grounded in 1,361 verified multi-source benchmark rows across 71 active / 93 registered sources.
+Evidence-driven, phase-aware Claude model, effort, and subagent router grounded in 1,361 verified multi-source benchmark rows across 71 active / 94 registered sources.
 
 ## Operating Mode (Dual-Surface)
 
@@ -41,7 +41,7 @@ Evidence-driven, phase-aware Claude model, effort, and subagent router grounded 
 | `review` | provable | **Opus · high** | Opus · xhigh → Fable · medium → Fable · high | same | `reviewer` |
 | `unsure` | provable | **Opus · medium** | Opus · high → Fable · medium | Opus · medium / Opus · medium / Sonnet · high | — |
 
-- **Override rules:** (1) `small_bug`: `<40 LOC` bug with code in prompt and clear check -> `edit` (`Sonnet · high`). (2) `named_effort`: explicit effort wins except `risky` never drops below `Opus · high` and coding never defaults to `max`. (3) `unblock_escalation`: after 2 failed Opus root-cause attempts -> `unblock_loop`. (4) `cache_preservation`: adjust `/effort` or delegate via non-fork subagent instead of switching session model mid-chat. Full 4-profile ladders & safety table: [references/routing-matrix.md](references/routing-matrix.md).
+- **Override rules:** (1) `small_bug`: `<40 LOC` bug with code in prompt and clear check -> `edit` (`Sonnet · high`). (2) `named_effort`: explicit effort wins except `risky` never drops below `Opus · high` and coding never defaults to `max`. (3) `unblock_escalation`: after 2 failed Opus root-cause attempts -> `unblock_loop`. (4) `cache_preservation`: adjust `/effort` or delegate via non-fork subagent instead of switching session model mid-chat. Full 5-profile ladders & safety table: [references/routing-matrix.md](references/routing-matrix.md).
 
 ## 3. Single-Loop First, Haiku Boundary & 7 Subagent Roles
 
@@ -62,7 +62,7 @@ Evidence-driven, phase-aware Claude model, effort, and subagent router grounded 
 
 - **Effort vs model tier:** Higher effort fixes missed edge cases & verification rigor; higher model tier fixes conceptual/architectural approach. Daily drivers: `medium`/`high`; `xhigh` for large logs, harnesses, security, or thorough audits.
 - **Hard anti-patterns:** NEVER `Opus · low` on agentic/search/debug/review (0.827 -> 0.489 F1 cliff; ONLY inside `checkable_escalation` pass-1); NEVER `Fable · max` on coding (regresses 58.5 -> 55.7 @ $44.22; reserve for explicit user math/science ceilings); NEVER `Sonnet · max` (193k-285k token bloat, costlier than Opus `max`); NEVER `Haiku · low` on multi-step tool loops (early-stopping/search-skipping); NEVER Haiku on digestion/research/coding/review or `>100K` tokens (5x price cliff); NEVER `max_tokens=16K` on Opus/Fable (silent truncation — use `64K-128K`).
-- **Economics:** API cache-read parity (`Fable $0.20 == Opus $0.20`, `Sonnet $0.10`, `Haiku $0.01`/`$0.05 >100K`) vs ~4x Opus Max subscription headroom (`fable_weight`: `max=4.0`, `api=1.0`, `pro=no-Fable`, `lean=6.0` confirm). Deep dive: [references/effort-and-economics.md](references/effort-and-economics.md).
+- **Economics:** API cache-read parity (`Fable $0.20 == Opus $0.20`, `Sonnet $0.10`, `Haiku $0.01`/`$0.05 >100K`) vs ~4x Opus Max subscription headroom (`fable_weight`: `max=4.0`, `api=1.0`, `pro=no-Fable`, `lean=6.0` confirm, `ultra=4.0`). Deep dive: [references/effort-and-economics.md](references/effort-and-economics.md).
 
 ## 6. Safety Fallbacks, Cache Preservation & Controls
 
